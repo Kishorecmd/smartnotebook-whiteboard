@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   SquareDashedMousePointer,
   Copy,
@@ -33,10 +33,14 @@ import {
   RefreshCw,
   Maximize2,
   BookmarkPlus,
+  MoreHorizontal,
+  Check,
 } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
 import { StrokeStyle, TextObject, TextAlign, TeachingToolObject, YouTubeVideoObject, WebAppObject, VideoObject, CompassObject, PdfObject } from '../../types';
 import { CompassToolbar } from '../../teaching-tools/compass/CompassToolbar';
+import { getCombinedBoundingBox } from '../../utils/math.utils';
+import { placeSelectionBar, visiblePart } from './selectionBarPlacement';
 
 const COLOR_SWATCHES = [
   '#0f172a',
@@ -76,13 +80,63 @@ export const SelectionActionBar: React.FC = () => {
     openLibrary,
     additiveSelection,
     setAdditiveSelection,
+    viewport,
   } = useWhiteboardStore();
 
   // The mode only makes sense while a selection exists, and this bar is only
   // mounted then, so it retires with the selection rather than lingering.
   useEffect(() => () => setAdditiveSelection(false), [setAdditiveSelection]);
 
-  const [activeMenu, setActiveMenu] = useState<'none' | 'color' | 'style' | 'order' | 'ruler'>('none');
+  const [activeMenu, setActiveMenu] = useState<'none' | 'color' | 'style' | 'order' | 'ruler' | 'more'>('none');
+
+  // The menu sits beside what is selected, not in a fixed spot, so on a large board the hand
+  // does not have to travel. It stays inside the canvas between the header and bottom toolbar.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  // Colour, Style, Order and More pop out from the bar: above it, or below when there is no room above.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<{ side: 'above' | 'below'; left: number }>({ side: 'above', left: 0 });
+  useLayoutEffect(() => {
+    const element = barRef.current;
+    if (!element) { setPlace(null); return; }
+    const update = () => {
+      const state = useWhiteboardStore.getState();
+      const page = state.document.pages[state.activePageIndex];
+      if (!page) return;
+      const chosen = page.objects.filter((object) => state.selectedIds.includes(object.id));
+      const box = getCombinedBoundingBox(chosen, 0, page.objects);
+      if (!box) return;
+      const canvas = document.querySelector('canvas')?.getBoundingClientRect();
+      const { zoom, panX, panY } = state.viewport;
+      const screen = {
+        left: (canvas?.left ?? 0) + box.minX * zoom + panX,
+        top: (canvas?.top ?? 0) + box.minY * zoom + panY,
+        right: (canvas?.left ?? 0) + box.maxX * zoom + panX,
+        bottom: (canvas?.top ?? 0) + box.maxY * zoom + panY,
+      };
+      const area = {
+        left: 0,
+        top: document.querySelector('.wb-header')?.getBoundingClientRect().bottom ?? 0,
+        right: window.innerWidth,
+        bottom: document.querySelector('.wb-dock')?.getBoundingClientRect().top ?? window.innerHeight,
+      };
+      const size = element.getBoundingClientRect();
+      const next = placeSelectionBar(visiblePart(screen, area), { width: size.width, height: size.height }, area);
+      setPlace((previous) => (previous && previous.left === next.left && previous.top === next.top ? previous : { left: next.left, top: next.top }));
+      const panelBox = panelRef.current?.getBoundingClientRect();
+      if (panelBox) {
+        const centre = next.left + size.width / 2;
+        const left = Math.min(Math.max(centre - panelBox.width / 2, 8), Math.max(8, window.innerWidth - panelBox.width - 8));
+        const side = next.top - 12 - panelBox.height >= area.top + 8 ? 'above' : 'below';
+        setPanel((previous) => (previous.side === side && previous.left === Math.round(left - next.left) ? previous : { side, left: Math.round(left - next.left) }));
+      }
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    window.addEventListener('resize', update);
+    return () => { observer.disconnect(); window.removeEventListener('resize', update); };
+  }, [selectedIds, doc, activePageIndex, viewport, activeMenu]);
   // Playback lives on the <video> element, not in the store, so nudge a re-render
   // to swap the play/pause label.
   const [, setVideoTick] = useState(0);
@@ -188,7 +242,16 @@ export const SelectionActionBar: React.FC = () => {
   };
 
   return (
-    <div className="wb-ui wb-selection-bar fixed top-20 left-1/2 -translate-x-1/2 w-[calc(100vw-16px)] lg:w-auto max-w-[calc(100vw-16px)] flex flex-col items-center select-none animate-fade-in" style={{ zIndex: 200 }}>
+    <div
+      ref={barRef}
+      className="wb-ui wb-selection-bar fixed w-max max-w-[calc(100vw-16px)] flex flex-col items-center select-none animate-fade-in"
+      style={{ zIndex: 200, left: place?.left ?? 0, top: place?.top ?? 0, visibility: place ? 'visible' : 'hidden' }}
+    >
+      <div
+        ref={panelRef}
+        className="absolute flex flex-col items-center w-max max-w-[calc(100vw-16px)]"
+        style={panel.side === 'above' ? { left: panel.left, bottom: '100%' } : { left: panel.left, top: '100%', paddingTop: 12 }}
+      >
       {/* Floating Submenus */}
       {activeMenu === 'ruler' && selectedGuideObj && (
         <div
@@ -462,6 +525,53 @@ export const SelectionActionBar: React.FC = () => {
         </div>
       )}
 
+      {/* More: the less common actions, each with a visible label */}
+      {activeMenu === 'more' && (
+        <div
+          className="wb-sel-more mb-3 p-2 bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-white/10 grid grid-cols-2 gap-1 animate-scale-up"
+          role="menu"
+          aria-label="More actions"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button type="button" role="menuitem" title="Cut (Ctrl+X)" aria-label="Cut selected" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.cut(selectedIds); setActiveMenu('none'); }}>
+            <Scissors className="w-5 h-5 text-pink-400" /><span>Cut</span>
+          </button>
+          <button type="button" role="menuitem" title="Copy (Ctrl+C)" aria-label="Copy selected" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.copy(selectedIds); setActiveMenu('none'); }}>
+            <Copy className="w-5 h-5 text-teal-400" /><span>Copy</span>
+          </button>
+          <button type="button" role="menuitem" title="Save selection to content library" aria-label="Save selection to content library" className="wb-sel-item" onClick={() => { openLibrary('content'); setActiveMenu('none'); }}>
+            <BookmarkPlus className="w-5 h-5 text-violet-400" /><span>Save to library</span>
+          </button>
+          <button type="button" role="menuitem" title={additiveSelection ? 'Tap objects to add them (on)' : 'Tap more objects to add them to this selection'} aria-label="Select more objects" aria-pressed={additiveSelection} className={`wb-sel-item ${additiveSelection ? 'is-on' : ''}`} onClick={() => { setAdditiveSelection(!additiveSelection); setActiveMenu('none'); }}>
+            {additiveSelection ? <Check className="w-5 h-5" /> : <SquareDashedMousePointer className="w-5 h-5 text-sky-400" />}<span>{additiveSelection ? 'Adding objects' : 'Add more objects'}</span>
+          </button>
+          {selectedIds.length > 1 && (
+            <button type="button" role="menuitem" title="Group Objects (Ctrl+G)" aria-label="Group objects" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.groupObjects(selectedIds); setActiveMenu('none'); }}>
+              <Combine className="w-5 h-5 text-amber-400" /><span>Group together</span>
+            </button>
+          )}
+          {selectedObjects.some(obj => obj.type === 'group') && (
+            <button type="button" role="menuitem" title="Ungroup Objects (Ctrl+Shift+G)" aria-label="Ungroup objects" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.ungroupObjects(selectedIds); setActiveMenu('none'); }}>
+              <SplitSquareHorizontal className="w-5 h-5 text-orange-400" /><span>Ungroup</span>
+            </button>
+          )}
+          {selectedObjects.some(obj => !obj.locked) ? (
+            <button type="button" role="menuitem" title="Lock Objects (Ctrl+Shift+L)" aria-label="Lock objects" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.lockObjects(selectedIds); setActiveMenu('none'); }}>
+              <Lock className="w-5 h-5 text-slate-400" /><span>Lock in place</span>
+            </button>
+          ) : (
+            <button type="button" role="menuitem" title="Unlock Objects (Ctrl+Shift+L)" aria-label="Unlock objects" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.unlockObjects(selectedIds); setActiveMenu('none'); }}>
+              <Unlock className="w-5 h-5 text-slate-400" /><span>Unlock</span>
+            </button>
+          )}
+          <button type="button" role="menuitem" title="Layer Order" aria-label="Layer Order" className="wb-sel-item" onClick={() => setActiveMenu('order')}>
+            <BringToFront className="w-5 h-5 text-primary-400" /><span>Bring forward or back</span>
+          </button>
+        </div>
+      )}
+
+      </div>
+
       {/* Main Glass Action Bar */}
       {/* Centred with -translate-x-1/2, so an intrinsically wide row spills off
           both screen edges on a phone. It wraps instead of overflowing. */}
@@ -557,11 +667,11 @@ export const SelectionActionBar: React.FC = () => {
               type="button"
               onClick={() => recognizeHandwritingForSelected()}
               title="Convert Handwriting to Text (Ctrl+Alt+T)"
-              className="px-2.5 py-1.5 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 hover:text-white border border-indigo-500/40 rounded-xl flex items-center gap-1.5 text-xs font-semibold shadow-sm transition-all"
+              aria-label="Convert handwriting to text"
+              className="wb-sel-main wb-sel-convert"
             >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-300 animate-spin" style={{ animationDuration: '4s' }} />
-              <span className="hidden sm:inline">Convert to Text</span>
-              <span className="sm:hidden">To Text</span>
+              <Sparkles className="w-4 h-4" />
+              <span>Convert to Text</span>
             </button>
 
             {/* Separator */}
@@ -771,125 +881,17 @@ export const SelectionActionBar: React.FC = () => {
           <CompassToolbar compass={selectedCompassObj} />
         )}
 
-        {/* Cut Button */}
-        <button
-          type="button"
-          onClick={() => engine?.getObjectManager()?.cut(selectedIds)}
-          title="Cut (Ctrl+X)"
-          aria-label="Cut selected"
-          className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
-        >
-          <Scissors className="w-4 h-4 text-pink-400" />
-          <span className="sm:hidden">Cut</span>
-        </button>
-        
-        {/* Copy Button */}
-        <button
-          type="button"
-          onClick={() => engine?.getObjectManager()?.copy(selectedIds)}
-          title="Copy (Ctrl+C)"
-          aria-label="Copy selected"
-          className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
-        >
-          <Copy className="w-4 h-4 text-teal-400" />
-          <span className="sm:hidden">Copy</span>
-        </button>
-
-        {/* Duplicate Button */}
+        {/* Duplicate: the common one stays on the bar; Cut, Copy, Group, Lock and the rest are under More */}
         <button
           type="button"
           onClick={() => engine?.getObjectManager()?.duplicate(selectedIds)}
           title="Duplicate (Ctrl+D)"
           aria-label="Duplicate selected"
-          className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
+          className="wb-sel-main"
         >
           <Copy className="w-4 h-4 text-sky-400" />
-          <span className="inline">Duplicate</span>
+          <span>Duplicate</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => openLibrary('content')}
-          title="Save selection to content library"
-          aria-label="Save selection to content library"
-          className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
-        >
-          <BookmarkPlus className="w-4 h-4 text-violet-400" />
-          <span className="inline">Save</span>
-        </button>
-
-        {/* Separator */}
-        <div className="w-[1px] h-6 bg-slate-700/60 mx-0.5" />
-
-        {/* Touch has no Shift key, so without this a tap always replaces the
-            selection and a second object can never be added -- which puts Group
-            out of reach on a phone or tablet. */}
-        <button
-          type="button"
-          onClick={() => setAdditiveSelection(!additiveSelection)}
-          title={additiveSelection ? 'Tap objects to add them (on)' : 'Select more objects'}
-          aria-label="Select more objects"
-          aria-pressed={additiveSelection}
-          className={`p-2 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium ${
-            additiveSelection
-              ? 'bg-primary-500/25 text-primary-200 ring-1 ring-primary-400/50'
-              : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
-          }`}
-        >
-          <SquareDashedMousePointer className="w-4 h-4" />
-          <span className="sm:hidden">Add</span>
-        </button>
-
-        {/* Group / Ungroup Buttons */}
-        {selectedIds.length > 1 && (
-          <button
-            type="button"
-            onClick={() => engine?.getObjectManager()?.groupObjects(selectedIds)}
-            title="Group Objects (Ctrl+G)"
-            aria-label="Group objects"
-            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
-          >
-            <Combine className="w-4 h-4 text-amber-400" />
-            <span>Group</span>
-          </button>
-        )}
-        {selectedObjects.some(obj => obj.type === 'group') && (
-          <button
-            type="button"
-            onClick={() => engine?.getObjectManager()?.ungroupObjects(selectedIds)}
-            title="Ungroup Objects (Ctrl+Shift+G)"
-            aria-label="Ungroup objects"
-            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
-          >
-            <SplitSquareHorizontal className="w-4 h-4 text-orange-400" />
-            <span>Ungroup</span>
-          </button>
-        )}
-
-        {/* Lock / Unlock Buttons */}
-        {selectedObjects.some(obj => !obj.locked) ? (
-          <button
-            type="button"
-            onClick={() => engine?.getObjectManager()?.lockObjects(selectedIds)}
-            title="Lock Objects (Ctrl+Shift+L)"
-            aria-label="Lock objects"
-            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
-          >
-            <Lock className="w-4 h-4 text-slate-400" />
-            <span className="sm:hidden">Lock</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => engine?.getObjectManager()?.unlockObjects(selectedIds)}
-            title="Unlock Objects (Ctrl+Shift+L)"
-            aria-label="Unlock objects"
-            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
-          >
-            <Unlock className="w-4 h-4 text-slate-400" />
-            <span className="sm:hidden">Unlock</span>
-          </button>
-        )}
 
         {/* Delete Button */}
         <button
@@ -897,10 +899,10 @@ export const SelectionActionBar: React.FC = () => {
           onClick={deleteSelected}
           title="Delete (Delete / Backspace)"
           aria-label="Delete selected"
-          className="p-2 text-red-300 hover:text-red-100 hover:bg-red-500/20 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-medium"
+          className="wb-sel-main wb-sel-delete"
         >
-          <Trash2 className="w-4 h-4 text-red-400" />
-          <span className="inline">Delete</span>
+          <Trash2 className="w-4 h-4" />
+          <span>Delete</span>
         </button>
 
         {/* Separator */}
@@ -958,20 +960,17 @@ export const SelectionActionBar: React.FC = () => {
           </button>
         )}
 
-        {/* Layers / Reorder */}
+        {/* More: opens the labelled list of the other actions */}
         <button
           type="button"
-          onClick={() => setActiveMenu((prev) => (prev === 'order' ? 'none' : 'order'))}
-          title="Layer Order"
-          aria-label="Layer Order"
-          className={`p-2 rounded-xl transition-colors flex flex-col sm:flex-row items-center gap-0.5 sm:gap-1 text-[10px] sm:text-xs ${
-            activeMenu === 'order'
-              ? 'bg-slate-800 text-primary-400 ring-1 ring-primary-500'
-              : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
-          }`}
+          onClick={() => setActiveMenu((prev) => (prev === 'more' ? 'none' : 'more'))}
+          title="More actions"
+          aria-label="More actions"
+          aria-expanded={activeMenu === 'more'}
+          className={`wb-sel-main ${activeMenu === 'more' ? 'is-open' : ''}`}
         >
-          <BringToFront className="w-4 h-4" />
-          <span className="inline">Order</span>
+          <MoreHorizontal className="w-4 h-4" />
+          <span>More</span>
         </button>
 
         {/* Separator */}
@@ -983,10 +982,10 @@ export const SelectionActionBar: React.FC = () => {
           onClick={handleDeselect}
           title="Deselect (Escape)"
           aria-label="Deselect"
-          className="p-2 text-slate-400 hover:text-white hover:bg-slate-800/80 rounded-xl transition-colors"
+          className="wb-sel-main"
         >
           <X className="w-4 h-4" />
-          <span className="sm:hidden">Done</span>
+          <span>Done</span>
         </button>
       </div>
     </div>

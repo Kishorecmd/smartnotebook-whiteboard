@@ -81,7 +81,17 @@
 .wb-ui .context-toolbar-popover { bottom:108px; max-height:calc(100dvh - 205px); padding:34px 5px 5px; background:#fafcf7; border:1px solid #dbe6d4; border-radius:17px; box-shadow:0 10px 40px #29452d20; }
 .wb-ui .context-toolbar-close { display:flex; position:absolute; right:8px; top:6px; width:26px; height:26px; padding:4px; border-radius:8px; align-items:center; justify-content:center; color:#718468; background:#edf2e7; }
 .wb-ui .context-toolbar-popover [class~='text-white']:not([class*='bg-']) { color:#4d6746; }
-.wb-selection-bar { top:auto!important; bottom:180px; }
+/* The selection menu is placed beside the selection in SelectionActionBar; these style its buttons. */
+.wb-selection-bar .wb-sel-main { display:flex; align-items:center; gap:7px; padding:10px 14px; min-height:44px; border-radius:12px; font-size:13px; font-weight:600; color:#3f5a45; white-space:nowrap; }
+.wb-selection-bar .wb-sel-main:hover,.wb-selection-bar .wb-sel-main.is-open { background:#e8f0df; color:#2f5233; }
+.wb-selection-bar .wb-sel-delete { color:#b3261e; background:#fdeceb; }
+.wb-selection-bar .wb-sel-delete:hover { background:#fbd9d6; color:#8f1c15; }
+.wb-selection-bar .wb-sel-convert { color:#363a94; background:#eceefd; border:1px solid #cdd1f5; }
+.wb-selection-bar .wb-sel-convert:hover { background:#dde0fb; color:#2a2d7a; }
+.wb-selection-bar .wb-sel-more { min-width:300px; }
+.wb-selection-bar .wb-sel-item { display:flex; align-items:center; gap:10px; padding:11px 12px; min-height:48px; border-radius:12px; font-size:13px; font-weight:600; color:#3f5a45; text-align:left; background:transparent; }
+.wb-selection-bar .wb-sel-item:hover { background:#e8f0df; }
+.wb-selection-bar .wb-sel-item.is-on { background:#dfeed4; color:#2f5233; }
 .wb-page-drawer { top:76px!important; }
 /* Explicit drawer surfaces prevent partial dark-theme utility overrides. */
 .wb-ui.wb-page-drawer { width:min(360px,100vw); background:#f7faf3!important; color:#2c483b; border-color:#d6e1cf!important; box-shadow:12px 0 36px #223d261c; }
