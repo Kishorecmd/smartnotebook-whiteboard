@@ -22,6 +22,12 @@ interface ToolbarItemDef {
   isDivider?: boolean;
 }
 
+/**
+ * Boards (1280px+ wide and short) put the page controls, every tool and zoom on one row, sized in whiteboard.css to
+ * fit together, so the strip never needs a More menu there. Keep in step with the one-bar rule in whiteboard.css.
+ */
+const BOARD_ROW_QUERY = '(min-width: 1280px) and (max-height: 800px)';
+
 const TOOLBAR_CONFIG: ToolbarItemDef[] = [
   { id: 'select', priority: 1, minWidth: 60 },
   { id: 'pan', priority: 3, minWidth: 60 },
@@ -67,6 +73,14 @@ export const MainToolbar: React.FC = () => {
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [availableWidth, setAvailableWidth] = useState(window.innerWidth - 48);
+  const [boardRow, setBoardRow] = useState(() => window.matchMedia?.(BOARD_ROW_QUERY).matches ?? false);
+  useEffect(() => {
+    const query = window.matchMedia?.(BOARD_ROW_QUERY);
+    if (!query) return;
+    const update = () => setBoardRow(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
 
   // Measure available width
   useEffect(() => {
@@ -243,6 +257,7 @@ export const MainToolbar: React.FC = () => {
 
   // Calculate visible items
   const visibleItems = useMemo(() => {
+    if (boardRow) return TOOLBAR_CONFIG;
     const compact = availableWidth < 450; let widthRemaining = availableWidth - (compact ? 64 : 80); // reserve 80px for "More" button & padding
     const visibleIds = new Set<ToolbarItemId>();
     
@@ -258,7 +273,7 @@ export const MainToolbar: React.FC = () => {
     }
 
     return TOOLBAR_CONFIG.filter(item => visibleIds.has(item.id));
-  }, [availableWidth]);
+  }, [availableWidth, boardRow]);
 
   const hasMoreItems = visibleItems.length < TOOLBAR_CONFIG.length;
 
