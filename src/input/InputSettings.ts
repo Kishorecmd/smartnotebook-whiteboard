@@ -135,3 +135,12 @@ export const palmEraserRadius = (
 
 export const isStylusTool = (tool: ToolType): boolean =>
   ['pen', 'pencil', 'brush', 'crayon', 'highlighter', 'marker', 'magic_pen'].includes(tool);
+
+/**
+ * Tools that place or point rather than leave ink. A pen or finger that has chosen one of these
+ * uses it, as the mouse does. Without this a pen drags out freehand ink with Shapes selected
+ * (the shape only ever worked from a mouse), and a finger on a board that has seen a pen only
+ * selects. Finger drawing stays off for ink, so a resting hand still does not leave marks.
+ */
+export const isPlacementTool = (tool: ToolType): boolean =>
+  ['shape', 'laser', 'spotlight', 'text', 'fill', 'eyedropper'].includes(tool);

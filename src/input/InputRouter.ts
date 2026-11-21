@@ -6,7 +6,7 @@ import { useWhiteboardStore } from '../store';
 import { GestureEngine } from './GestureEngine';
 import { GestureState } from './GestureState';
 import { GestureStateMachine } from './GestureStateMachine';
-import { saveInputSettings, shouldFingerDraw, type InputSettings } from './InputSettings';
+import { isPlacementTool, saveInputSettings, shouldFingerDraw, type InputSettings } from './InputSettings';
 import type { PointerAction, PointerState } from './PointerState';
 import { StylusManager } from './StylusManager';
 import { TouchManager } from './TouchManager';
@@ -57,6 +57,11 @@ export class InputRouter {
           tool: this.engine.getTool(selectedTool) || this.engine.getTool('eraser'),
           started: false,
         };
+      }
+      // Placing tools (shapes, text, laser...) leave no ink, so a finger uses them even on a board that has seen a pen.
+      if (isPlacementTool(selectedTool)) {
+        const placing = this.engine.getActiveTool();
+        if (placing) return { action: 'DRAW', tool: placing, started: false };
       }
       // Stylus-less hardware has no other way to reach a drawing tool. Select
       // still selects, and a second finger still promotes to pan/zoom.

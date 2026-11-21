@@ -28,12 +28,11 @@ describe('InputRouter physical-device routing', () => {
     const pen = tool('pen');
     const select = tool('select');
     const palm = tool('palm');
-    const shape = tool('shape');
     const transformer = new CoordinateTransformer();
-    const tools: Record<string, ITool> = { pen, select, shape };
+    const tools: Record<string, ITool> = { pen, select };
     const engine = {
-      getActiveToolType: () => 'shape',
-      getActiveTool: () => shape,
+      getActiveToolType: () => 'select',
+      getActiveTool: () => select,
       getTool: (name: string) => tools[name],
       getPalmEraserTool: () => palm,
       getTransformer: () => transformer,
@@ -113,12 +112,12 @@ describe('InputRouter physical-device routing', () => {
 
   it('leaves a stylus board selecting with a finger when finger drawing is off', () => {
     const select = tool('select');
-    const shape = tool('shape');
+    const pen = tool('pen');
     const transformer = new CoordinateTransformer();
-    const tools: Record<string, ITool> = { select, shape };
+    const tools: Record<string, ITool> = { select, pen };
     const engine = {
-      getActiveToolType: () => 'shape',
-      getActiveTool: () => shape,
+      getActiveToolType: () => 'pen',
+      getActiveTool: () => pen,
       getTool: (name: string) => tools[name],
       getTransformer: () => transformer,
       getObjects: () => [],
@@ -130,6 +129,57 @@ describe('InputRouter physical-device routing', () => {
 
     expect(router.route(sample('FINGER'), { button: 0, buttons: 1 } as PointerEvent))
       .toMatchObject({ action: 'SELECT', tool: select });
+  });
+
+  const engineWith = (active: string, tools: Record<string, ITool>) => {
+    const transformer = new CoordinateTransformer();
+    return {
+      engine: {
+        getActiveToolType: () => active,
+        getActiveTool: () => tools[active],
+        getTool: (name: string) => tools[name],
+        getTransformer: () => transformer,
+        getObjects: () => [],
+        isSpacePressed: () => false,
+      } as unknown as WhiteboardEngine,
+      transformer,
+    };
+  };
+  const routerFor = (engine: WhiteboardEngine, transformer: CoordinateTransformer, settings = DEFAULT_INPUT_SETTINGS) =>
+    new InputRouter(engine, new GestureEngine({ transformer, getSettings: () => settings, onPanZoom: vi.fn() }), () => settings);
+  const press = { button: 0, buttons: 1 } as PointerEvent;
+
+  it('lets a pen use the Shapes tool and the other placing tools, as the mouse does', () => {
+    for (const name of ['shape', 'text', 'laser', 'spotlight', 'fill', 'eyedropper']) {
+      const chosen = tool(name);
+      const { engine, transformer } = engineWith(name, { pen: tool('pen'), select: tool('select'), [name]: chosen });
+      expect(routerFor(engine, transformer, { ...DEFAULT_INPUT_SETTINGS, lastStylusTool: 'pen' }).route(sample('STYLUS'), press))
+        .toMatchObject({ action: 'DRAW', tool: chosen });
+    }
+  });
+
+  it('lets a pen erase when the eraser is the chosen tool', () => {
+    for (const name of ['eraser', 'magic_eraser']) {
+      const eraser = tool(name);
+      const { engine, transformer } = engineWith(name, { pen: tool('pen'), [name]: eraser });
+      expect(routerFor(engine, transformer).route(sample('STYLUS'), press)).toMatchObject({ action: 'ERASE', tool: eraser });
+    }
+  });
+
+  it('keeps a pen writing with its last ink tool when select or pan is chosen', () => {
+    for (const name of ['select', 'pan']) {
+      const pen = tool('pen');
+      const { engine, transformer } = engineWith(name, { pen, [name]: tool(name) });
+      expect(routerFor(engine, transformer, { ...DEFAULT_INPUT_SETTINGS, lastStylusTool: 'pen' }).route(sample('STYLUS'), press))
+        .toMatchObject({ action: 'DRAW', tool: pen });
+    }
+  });
+
+  it('lets a finger use Shapes even when finger drawing is off, since a shape leaves no stray ink', () => {
+    const shape = tool('shape');
+    const { engine, transformer } = engineWith('shape', { select: tool('select'), shape });
+    const settings = { ...DEFAULT_INPUT_SETTINGS, fingerDraw: 'off' as const, stylusSeen: true };
+    expect(routerFor(engine, transformer, settings).route(sample('FINGER'), press)).toMatchObject({ action: 'DRAW', tool: shape });
   });
 
   it('promotes a moving palm candidate and starts its pointer-local eraser', () => {
