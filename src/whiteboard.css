@@ -139,3 +139,23 @@
 .lms-viewer-reset { display:flex; align-items:center; gap:6px; height:44px; padding:0 12px; border:0; border-radius:11px; color:#55704f; background:transparent; font-size:12px; font-weight:600; cursor:pointer; }
 .lms-viewer-reset:hover { background:#e5eddd; }
 @media(max-width:560px){ .lms-viewer-toolbar{bottom:10px;gap:5px;padding:5px;width:max-content;flex-wrap:wrap;justify-content:center} .lms-viewer-reset{height:38px} .lms-viewer-reset span{display:none} .lms-viewer-group>span{min-width:44px} }
+
+/* Board-sized screens (wide but short, like a 4K panel seen as 1280×688): slimmer chrome for more writing room.
+   Header 76→64, toolbar strip 78→64, tools 58→50, tighter gaps. Phones and tall screens keep the roomier sizes. */
+@media(min-width:1000px) and (max-height:800px){
+  .wb-workspace{--tool-size:50px;--split-tool-width:68px;--toolbar-height:64px;--toolbar-padding:6px}
+  .wb-header{height:64px;padding:0 24px;gap:20px}
+  .wb-canvas-shell{padding-top:64px}
+  .wb-page-drawer{top:64px!important}
+  .wb-brand-mark{width:36px;height:36px;border-radius:11px}
+  .wb-dock{gap:6px;bottom:max(8px,env(safe-area-inset-bottom))}
+  .wb-dock-context button{padding:6px 8px}
+  .wb-ui .main-toolbar-strip{height:64px;padding:6px 8px;border-radius:16px}
+  .wb-ui .wb-tool,.wb-ui .wb-colour-tool{width:50px;min-width:50px;height:50px;min-height:50px;gap:2px}
+  /* The two longest labels keep roomier buttons so they are never cut off. */
+  .wb-ui .wb-tool[aria-label='Teaching Tools']{width:70px;min-width:70px}
+  .wb-ui .wb-tool[data-variant='danger']{width:60px;min-width:60px}
+  .wb-ui .wb-split-tool{width:68px;min-width:68px;height:50px}
+  .wb-ui .wb-tool svg,.wb-ui .wb-split-main svg{width:21px;height:21px}
+  .wb-ui .wb-split-tool>div{margin:10px 0}
+}
