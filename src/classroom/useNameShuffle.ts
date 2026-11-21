@@ -15,14 +15,14 @@ export function shuffleDelays(steps = 18): number[] {
  */
 export function shuffleSequence<T>(items: T[], winner: T, steps: number, random = Math.random): T[] {
   if (items.length < 2) return [winner];
-  const sequence: T[] = [];
-  for (let i = 0; i < steps - 1; i++) {
-    let next = items[Math.floor(random() * items.length)];
-    if (next === sequence[i - 1]) next = items[(items.indexOf(next) + 1) % items.length];
-    sequence.push(next);
+  // Built backwards from the winner, so no name can ever sit next to itself.
+  const sequence: T[] = [winner];
+  for (let i = 1; i < steps; i++) {
+    let name = items[Math.floor(random() * items.length)];
+    if (name === sequence[0]) name = items[(items.indexOf(name) + 1) % items.length];
+    sequence.unshift(name);
   }
-  if (sequence[sequence.length - 1] === winner) sequence[sequence.length - 1] = items[(items.indexOf(winner) + 1) % items.length];
-  return [...sequence, winner];
+  return sequence;
 }
 
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

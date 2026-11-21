@@ -21,6 +21,16 @@ describe('Random name shuffle', () => {
       for (let i = 1; i < sequence.length; i++) expect(sequence[i]).not.toBe(sequence[i - 1]);
     }
   });
+  it('stays clean when the random picks keep colliding with the winner', () => {
+    const names = ['Asha', 'Bala', 'Chitra'];
+    for (const pick of [0, 0.34, 0.67, 0.99]) {
+      const sequence = shuffleSequence(names, 'Asha', 18, () => pick);
+      expect(sequence.at(-1)).toBe('Asha');
+      for (let i = 1; i < sequence.length; i++) expect(sequence[i]).not.toBe(sequence[i - 1]);
+    }
+    const pair = shuffleSequence(['Asha', 'Bala'], 'Bala', 18, () => 0);
+    for (let i = 1; i < pair.length; i++) expect(pair[i]).not.toBe(pair[i - 1]);
+  });
   it('shows the only name straight away when there is nobody else', () => {
     expect(shuffleSequence(['Asha'], 'Asha', 18)).toEqual(['Asha']);
   });

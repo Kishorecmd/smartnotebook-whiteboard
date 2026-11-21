@@ -33,6 +33,13 @@
 .wb-tool-help select { padding:3px 6px; }
 .wb-background-button { display:flex; align-items:center; gap:6px; font-size:10px; color:#70816a; border:1px solid var(--wb-line); background:#fbfcf8f2; border-radius:10px; padding:10px; cursor:pointer; }
 .wb-dock-caption { text-align:center; font-size:8px; letter-spacing:1.7px; color:#95a18d; }
+/* Stand aside while writing: nearly clear, and deaf to touches so a resting palm presses nothing. */
+.wb-dock { transition:opacity .35s ease .1s; }
+.wb-dock.is-inking { opacity:.12; transition:opacity .12s ease; }
+.wb-dock.is-inking *,.wb-dock.is-inking { pointer-events:none!important; }
+/* A board is read from across the room: the 8px motto is unreadable and costs two lines of writing space. */
+@media(min-width:1000px) and (max-height:800px){.wb-dock-caption{display:none}}
+@media(prefers-reduced-motion:reduce){.wb-dock,.wb-dock.is-inking{transition:none}}
 .wb-ui .main-toolbar-strip { height:78px; padding:8px 10px; border-radius:19px; border:1px solid #e0e8da; background:#fbfcf8f5!important; box-shadow:0 8px 32px #34583412,0 1px 3px #273f2d08!important; overflow:visible; gap:4px; }
 .wb-ui .wb-tool,.wb-ui .wb-colour-tool { width:58px; min-width:58px; height:58px; min-height:58px; border-radius:11px; color:#66815e!important; background:transparent; gap:3px; border:1px solid transparent; box-shadow:none; }
 .wb-ui .wb-tool>span { font-size:10px; line-height:1.2; margin:0; padding:0 2px; }
