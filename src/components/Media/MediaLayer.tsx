@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { WhiteboardEngine } from '../../engine/WhiteboardEngine';
-import { YouTubeVideoObject, WebAppObject, WhiteboardObject } from '../../types';
+import { TeachingToolObject, YouTubeVideoObject, WebAppObject, WhiteboardObject } from '../../types';
 import { YouTubePlayerNode } from './YouTubePlayerNode';
 import { WebAppNode } from './WebAppNode';
+import { ActivityNode } from '../../teaching-tools/activities/ActivityNode';
+import { isActivityTool } from '../../teaching-tools/activities/model';
 
 interface MediaLayerProps {
   engine: WhiteboardEngine;
@@ -12,6 +14,7 @@ export const MediaLayer: React.FC<MediaLayerProps> = ({ engine }) => {
   const layerRef = useRef<HTMLDivElement>(null);
   const [youtubeObjects, setYoutubeObjects] = useState<YouTubeVideoObject[]>([]);
   const [webAppObjects, setWebAppObjects] = useState<WebAppObject[]>([]);
+  const [activities, setActivities] = useState<TeachingToolObject[]>([]);
   
   useEffect(() => {
     let animationFrameId: number;
@@ -29,6 +32,9 @@ export const MediaLayer: React.FC<MediaLayerProps> = ({ engine }) => {
           layerRef.current.style.transform = newTransformStr;
           lastTransformStr = newTransformStr;
         }
+      } else {
+        // The layer is gone on pages without media, and comes back without its transform.
+        lastTransformStr = '';
       }
       animationFrameId = requestAnimationFrame(updateTransform);
     };
@@ -58,6 +64,10 @@ export const MediaLayer: React.FC<MediaLayerProps> = ({ engine }) => {
         setYoutubeObjects(ytObjects);
         setWebAppObjects(waObjects);
       }
+
+      // Activities can hold pictures and sounds, so compare the objects themselves instead of their contents.
+      const found = allObjects.filter((obj): obj is TeachingToolObject => obj.type === 'teaching-tool' && isActivityTool(obj.toolId) && obj.visible !== false);
+      setActivities(current => current.length === found.length && current.every((obj, i) => obj === found[i]) ? current : found);
       
       animationFrameId = requestAnimationFrame(checkObjects);
     };
@@ -66,7 +76,7 @@ export const MediaLayer: React.FC<MediaLayerProps> = ({ engine }) => {
     return () => cancelAnimationFrame(animationFrameId);
   }, [engine]);
 
-  if (youtubeObjects.length === 0 && webAppObjects.length === 0) return null;
+  if (youtubeObjects.length === 0 && webAppObjects.length === 0 && activities.length === 0) return null;
 
   return (
     <div 
@@ -79,6 +89,9 @@ export const MediaLayer: React.FC<MediaLayerProps> = ({ engine }) => {
         ))}
         {webAppObjects.map(obj => (
           <WebAppNode key={obj.id} object={obj} />
+        ))}
+        {activities.map(obj => (
+          <ActivityNode key={obj.id} object={obj} />
         ))}
       </div>
     </div>

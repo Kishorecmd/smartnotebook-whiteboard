@@ -35,6 +35,7 @@ import { registerColorPickerTool } from './color-picker/ColorPickerTool';
 import { registerFractionTool } from './fraction-tool/FractionTool';
 import { registerGeometryShapesTool } from './geometry-shapes/GeometryShapesTool';
 import { registerSoundMonitorTool } from './sound-monitor/SoundMonitorTool';
+import { registerActivityTools } from './activities/register';
 
 let initialized = false;
 export function initializeTeachingTools() {
@@ -60,4 +61,5 @@ export function initializeTeachingTools() {
   registerFractionTool();
   registerGeometryShapesTool();
   registerSoundMonitorTool();
+  registerActivityTools();
 }
