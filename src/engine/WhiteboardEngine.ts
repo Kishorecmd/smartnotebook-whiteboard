@@ -1,3 +1,4 @@
+import { isPlayableMedia } from '../media/MediaObject';
 import { CoordinateTransformer, CanvasRenderer, TextRenderer } from '../canvas';
 import { CommandManager } from './CommandManager';
 import { HandwritingGrouping } from './HandwritingGrouping';
@@ -72,6 +73,7 @@ export class WhiteboardEngine {
   private objectManager: ObjectManager;
   // Object URLs for local video blobs, revoked on dispose.
   private videoObjectUrls: Map<string, string> = new Map();
+  private startingMedia: Set<string> = new Set();
 
   // Tools registry
   private tools: Map<ToolType, ITool> = new Map();
@@ -957,6 +959,47 @@ export class WhiteboardEngine {
     }
   }
 
+  // --- Tap to play ---
+
+  /** Fired on window whenever board media starts, pauses or ends, so Play/Pause buttons stay right. */
+  public static readonly MEDIA_STATE_EVENT = 'jhw-media-state';
+
+  private onMediaStateChange = (): void => {
+    this.renderer.requestRender();
+    window.dispatchEvent(new Event(WhiteboardEngine.MEDIA_STATE_EVENT));
+  };
+
+  /**
+   * What a tap on playable media does. Videos and audio cards pause and resume;
+   * a picture with sound stops, so the next tap says the word from the start.
+   * Only one thing plays at a time.
+   */
+  public toggleMediaObject(objectId: string): void {
+    const obj = this.objects.find((o) => o.id === objectId);
+    if (!obj || !isPlayableMedia(obj) || this.startingMedia.has(objectId)) return;
+    const isVideo = obj.type === 'video';
+
+    if (isVideo ? this.isVideoPlaying(objectId) : this.isAudioPlaying(objectId)) {
+      if (isVideo) this.pauseVideoObject(objectId);
+      else this.pauseAudioObject(objectId);
+      if (obj.type === 'image-audio') this.seekAudioObject(objectId, 0);
+      return;
+    }
+
+    for (const other of this.objects) {
+      if (other.id === objectId || !isPlayableMedia(other)) continue;
+      if (this.isVideoPlaying(other.id)) this.pauseVideoObject(other.id);
+      if (this.isAudioPlaying(other.id)) {
+        this.pauseAudioObject(other.id);
+        if (other.type === 'image-audio') this.seekAudioObject(other.id, 0);
+      }
+    }
+    // The first play loads the file; a second tap meanwhile must not start it twice.
+    this.startingMedia.add(objectId);
+    void (isVideo ? this.playVideoObject(objectId) : this.playAudioObject(objectId))
+      .finally(() => this.startingMedia.delete(objectId));
+  }
+
   // --- Local Video Playback ---
 
   /**
@@ -994,10 +1037,7 @@ export class WhiteboardEngine {
       
       // Frames are drawn onto the canvas instead, so
       // the video can't float above the board the way the old iframe did.
-      element.addEventListener('ended', () => this.renderer.requestRender());
-      element.addEventListener('play', () => this.renderer.requestRender());
-      element.addEventListener('playing', () => this.renderer.requestRender());
-      element.addEventListener('pause', () => this.renderer.requestRender());
+      for (const type of ['ended', 'play', 'playing', 'pause']) element.addEventListener(type, this.onMediaStateChange);
       element.addEventListener('seeked', () => this.renderer.requestRender());
       element.addEventListener('loadeddata', () => this.renderer.requestRender());
       this.renderer.setVideoElement(objectId, element);
@@ -1009,6 +1049,8 @@ export class WhiteboardEngine {
       });
     }
 
+    // An earlier play may have been forced silent; this one starts from a tap and can have sound.
+    element.muted = obj.muted;
     try {
       await element.play();
     } catch (err) {
@@ -1099,10 +1141,7 @@ export class WhiteboardEngine {
       element = document.createElement('audio');
       element.src = url;
       element.preload = 'auto';
-      element.addEventListener('ended', () => this.renderer.requestRender());
-      element.addEventListener('play', () => this.renderer.requestRender());
-      element.addEventListener('playing', () => this.renderer.requestRender());
-      element.addEventListener('pause', () => this.renderer.requestRender());
+      for (const type of ['ended', 'play', 'playing', 'pause']) element.addEventListener(type, this.onMediaStateChange);
       element.addEventListener('seeked', () => this.renderer.requestRender());
       element.addEventListener('loadeddata', () => this.renderer.requestRender());
       this.renderer.setMediaElement(objectId, element);

@@ -586,7 +586,7 @@ export class ExportService {
             ctx.textBaseline = 'middle';
             ctx.fillText('Image unavailable', media.width / 2, pictureHeight / 2, media.width - 24);
           }
-          AudioCardRenderer.renderImageAudioStrip(ctx, media, {
+          AudioCardRenderer.renderSoundBadge(ctx, media, {
             playing: false,
             progress: 0,
             currentTime: 0,

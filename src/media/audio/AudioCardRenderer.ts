@@ -179,38 +179,63 @@ export class AudioCardRenderer {
     ctx.restore();
   }
 
-  /** The player strip drawn under the picture of an image+audio object. */
-  public static renderImageAudioStrip(
+  /**
+   * Marks a picture that has sound: a speaker in its corner, and while it plays
+   * a frame around the picture with a ring counting through the clip.
+   */
+  public static renderSoundBadge(
     ctx: CanvasRenderingContext2D,
     obj: ImageAudioObject,
     state: AudioCardState
   ): void {
-    const stripH = obj.playerHeight;
-    const stripY = obj.height - stripH;
-    const width = obj.width;
-    const l = this.layout(width, stripH);
+    const pictureH = Math.max(0, obj.height - obj.playerHeight);
+    const r = Math.max(12, Math.min(26, Math.min(obj.width, pictureH) * 0.12));
+    const cx = obj.width - r - 8;
+    const cy = pictureH - r - 8;
 
     ctx.save();
-    ctx.translate(0, stripY);
+    if (state.playing) {
+      ctx.strokeStyle = '#6366f1';
+      ctx.lineWidth = 6;
+      roundedRect(ctx, 0, 0, obj.width, pictureH, 10);
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = '#0f172a';
-    roundedRect(ctx, 0, 0, width, stripH, 10);
-    ctx.fill();
-
-    ctx.fillStyle = '#6366f1';
+    ctx.fillStyle = state.playing ? '#4f46e5' : '#6366f1';
     ctx.beginPath();
-    ctx.arc(l.button.x + l.button.size / 2, l.button.y + l.button.size / 2, l.button.size / 2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
-    drawTransport(ctx, l.button.x + l.button.size / 2, l.button.y + l.button.size / 2, l.button.size, state.playing);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, r * 0.12);
+    ctx.stroke();
 
-    drawWaveform(ctx, l.wave.x, l.wave.y, l.wave.w, l.wave.h, undefined, state.progress);
+    // Speaker, with sound waves
+    const u = r / 10;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(cx - 5.5 * u, cy - 2 * u);
+    ctx.lineTo(cx - 3 * u, cy - 2 * u);
+    ctx.lineTo(cx + 0.5 * u, cy - 5 * u);
+    ctx.lineTo(cx + 0.5 * u, cy + 5 * u);
+    ctx.lineTo(cx - 3 * u, cy + 2 * u);
+    ctx.lineTo(cx - 5.5 * u, cy + 2 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 1.3 * u;
+    ctx.lineCap = 'round';
+    for (const radius of [2.6 * u, 5 * u]) {
+      ctx.beginPath();
+      ctx.arc(cx + 1.2 * u, cy, radius, -Math.PI / 4, Math.PI / 4);
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = `500 ${Math.min(12, stripH * 0.28)}px Inter, sans-serif`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(formatTime(state.playing ? state.currentTime : obj.durationSeconds), width - 10, stripH / 2);
-
+    if (state.playing) {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = Math.max(3, r * 0.18);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * state.progress);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }

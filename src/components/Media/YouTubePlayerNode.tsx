@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { YouTubeVideoObject } from '../../types';
 import { useWhiteboardStore } from '../../store';
+import { isTeachingBoard } from '../../lms/bridge';
 
 interface YouTubePlayerNodeProps {
   object: YouTubeVideoObject;
@@ -30,7 +31,8 @@ export const YouTubePlayerNode: React.FC<YouTubePlayerNodeProps> = ({ object }) 
   // Pointer events depend on interaction mode.
   // When not interactive (Edit Mode), pointer-events: none lets clicks pass through to canvas.
   // When interactive (Play Mode), pointer-events: auto captures clicks for video controls.
-  const pointerEvents = (object.isInteractive || isPresenterMode) ? 'auto' : 'none';
+  // A lesson being taught is always play mode: YouTube's own play button must answer the first tap.
+  const pointerEvents = (object.isInteractive || isPresenterMode || isTeachingBoard()) ? 'auto' : 'none';
 
   return (
     <div

@@ -783,6 +783,14 @@ export class CanvasRenderer {
       }
     }
 
+    if (videoEl && videoEl.currentTime > 0 && Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+      const barH = Math.max(4, Math.min(8, obj.height * 0.015));
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.fillRect(0, obj.height - barH, obj.width, barH);
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, obj.height - barH, obj.width * Math.min(1, videoEl.currentTime / videoEl.duration), barH);
+    }
+
     ctx.restore();
   }
 
@@ -930,7 +938,7 @@ export class CanvasRenderer {
       ctx.fillRect(0, 0, obj.width, pictureHeight);
     }
 
-    AudioCardRenderer.renderImageAudioStrip(ctx, obj, this.mediaState(obj.id, obj.durationSeconds));
+    AudioCardRenderer.renderSoundBadge(ctx, obj, this.mediaState(obj.id, obj.durationSeconds));
     ctx.restore();
   }
 

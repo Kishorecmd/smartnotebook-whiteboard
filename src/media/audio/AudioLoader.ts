@@ -138,7 +138,7 @@ export class AudioLoader {
       imageDataUrl = undefined;
     }
 
-    const playerHeight = 56;
+    const playerHeight = 0; // the picture itself is the play button
     let fit = 1;
     if (maxDisplaySize && maxDisplaySize.width > 0 && maxDisplaySize.height > 0) {
       fit = Math.min(

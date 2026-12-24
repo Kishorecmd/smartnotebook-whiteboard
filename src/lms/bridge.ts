@@ -46,6 +46,13 @@ export function lmsModeFromLocation(search: string = window.location.search): Lm
   return mode === 'view' || mode === 'edit' || mode === 'teach' || mode === 'lesson' ? mode : null;
 }
 
+/** A lesson being taught or watched, not edited: tapping media should only play it. */
+export function isTeachingBoard(): boolean {
+  if (typeof window === 'undefined') return false;
+  const mode = lmsModeFromLocation();
+  return mode !== null && mode !== 'edit';
+}
+
 function configuredOrigins(): string[] {
   const configured = (import.meta.env.VITE_LMS_ORIGINS || '')
     .split(',')

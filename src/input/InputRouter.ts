@@ -1,8 +1,11 @@
 import type { ITool } from '../engine/tools/ITool';
 import { HitTest } from '../engine/HitTest';
 import type { WhiteboardEngine } from '../engine/WhiteboardEngine';
-import { isGrabbableMedia } from '../media/MediaObject';
+import { isGrabbableMedia, isPlayableMedia } from '../media/MediaObject';
+import { isTeachingBoard } from '../lms/bridge';
 import { useWhiteboardStore } from '../store';
+import type { WhiteboardObject } from '../types';
+import { getCombinedBoundingBox } from '../utils';
 import { GestureEngine } from './GestureEngine';
 import { GestureState } from './GestureState';
 import { GestureStateMachine } from './GestureStateMachine';
@@ -12,6 +15,14 @@ import { StylusManager } from './StylusManager';
 import { TouchManager } from './TouchManager';
 
 interface PointerRoute { action: PointerAction; tool?: ITool; started: boolean; }
+/** A press on playable media, held back until it proves to be a tap (plays) or a drag (goes to the tool). */
+interface MediaPress { objectId: string; startedAt: number; }
+
+/** Tools whose tap already means something at that exact spot. */
+const TAP_OWNING_TOOLS = ['shape', 'text', 'fill', 'eyedropper'];
+const MEDIA_TAP_MAX_MS = 500;
+const MEDIA_TAP_SLOP = 6;
+
 interface MultiFingerGesture {
   maxCount: number;
   startTime: number;
@@ -24,6 +35,7 @@ export class InputRouter {
   private readonly stateMachine = new GestureStateMachine();
   private readonly routes = new Map<number, PointerRoute>();
   private readonly longPressTimers = new Map<number, number>();
+  private readonly mediaPresses = new Map<number, MediaPress>();
   private readonly stylusManager = new StylusManager();
   private readonly touchManager = new TouchManager();
   private multiFingerGesture: MultiFingerGesture | null = null;
@@ -93,12 +105,18 @@ export class InputRouter {
     pointer.action = route.action;
     this.routes.set(pointer.pointerId, route);
 
+    // A second finger is a pinch, never a tap. A palm resting beside a pen changes nothing.
+    const otherFingers = this.fingers(activePointers).filter((item) => item.pointerId !== pointer.pointerId);
+    if (pointer.classification === 'FINGER') otherFingers.forEach((item) => this.mediaPresses.delete(item.pointerId));
+    const media = otherFingers.length === 0 ? this.playableMediaAt(pointer, event, route) : null;
+    if (media) this.mediaPresses.set(pointer.pointerId, { objectId: media.id, startedAt: Date.now() });
+
     if (pointer.pointerType === 'touch') {
       this.handleTouchAdd(pointer, event, activePointers);
       return;
     }
 
-    this.startRoute(pointer, event, route);
+    if (!media) this.startRoute(pointer, event, route);
     this.stateMachine.transition(pointer.pointerType === 'pen'
       ? route.action === 'ERASE' ? GestureState.PALM_ERASING : GestureState.STYLUS_DRAWING
       : GestureState.MOUSE_INTERACTION);
@@ -111,6 +129,7 @@ export class InputRouter {
     if (pointer.pointerType === 'touch') {
       if (pointer.classification === 'PALM_ERASER' && route.action !== 'ERASE') {
         this.cancelLongPress(pointer.pointerId);
+        this.mediaPresses.delete(pointer.pointerId);
         if (route.started) this.cancelRoute(pointer, event, route);
         route = { action: 'ERASE', tool: this.engine.getPalmEraserTool(), started: false };
         pointer.action = 'ERASE';
@@ -121,6 +140,7 @@ export class InputRouter {
       }
       if (pointer.classification === 'ACCIDENTAL_PALM' || pointer.classification === 'PALM_CANDIDATE') {
         this.cancelLongPress(pointer.pointerId);
+        this.mediaPresses.delete(pointer.pointerId);
         if (route.started) this.cancelRoute(pointer, event, route);
         route.action = 'IGNORE';
         pointer.action = 'IGNORE';
@@ -139,6 +159,14 @@ export class InputRouter {
       return;
     }
 
+    if (this.mediaPresses.has(pointer.pointerId)) {
+      const slop = pointer.pointerType === 'touch' ? this.getSettings().touchSlop : MEDIA_TAP_SLOP;
+      if (Math.hypot(pointer.x - pointer.startX, pointer.y - pointer.startY) <= slop) return;
+      // It is a drag: hand it to the tool from where the press began.
+      this.mediaPresses.delete(pointer.pointerId);
+      this.startRouteAtPress(pointer, event, route);
+    }
+
     if (route.started && route.tool) {
       this.invoke(route.tool, 'move', pointer, event);
       if (pointer.hasMovedSignificantly) this.cancelLongPress(pointer.pointerId);
@@ -149,7 +177,10 @@ export class InputRouter {
     this.cancelLongPress(pointer.pointerId);
     const route = this.routes.get(pointer.pointerId);
     this.routes.delete(pointer.pointerId);
+    const press = this.mediaPresses.get(pointer.pointerId);
+    this.mediaPresses.delete(pointer.pointerId);
     if (!route) return;
+    if (press) this.finishMediaPress(press, pointer, event, route);
 
     if (route.action === 'OBJECT_TRANSFORM') {
       this.gestureEngine.finishObjectTransform(this.engine);
@@ -171,6 +202,7 @@ export class InputRouter {
     this.longPressTimers.forEach((timer) => window.clearTimeout(timer));
     this.longPressTimers.clear();
     this.routes.clear();
+    this.mediaPresses.clear();
     this.gestureEngine.cancelObjectTransform();
     this.stateMachine.reset();
   }
@@ -182,7 +214,7 @@ export class InputRouter {
     this.beginOrGrowMultiFingerGesture(fingers);
 
     if (fingers.length === 1) {
-      this.startRoute(pointer, event, route);
+      if (!this.mediaPresses.has(pointer.pointerId)) this.startRoute(pointer, event, route);
       this.stateMachine.transition(route.action === 'ERASE'
         ? GestureState.FINGER_ERASING
         : route.action === 'DRAW'
@@ -240,6 +272,48 @@ export class InputRouter {
     if (!route.tool || route.started || route.action === 'IGNORE') return;
     route.started = true;
     this.invoke(route.tool, 'down', pointer, event);
+  }
+
+  private startRouteAtPress(pointer: PointerState, event: PointerEvent, route: PointerRoute): void {
+    this.startRoute({ ...pointer, x: pointer.startX, y: pointer.startY }, event, route);
+  }
+
+  /** The playable object a press lands on, or null when the press belongs to the tool in hand. */
+  private playableMediaAt(pointer: PointerState, event: PointerEvent, route: PointerRoute): WhiteboardObject | null {
+    if (route.action === 'IGNORE' || route.action === 'ERASE' || event.button !== 0) return null;
+    if (event.shiftKey || event.ctrlKey || event.metaKey || this.engine.isSpacePressed()) return null;
+    const activeTool = this.engine.getActiveToolType();
+    if (TAP_OWNING_TOOLS.includes(activeTool)) return null;
+    const objects = this.engine.getObjects();
+    if (!objects.some(isPlayableMedia)) return null;
+
+    const transformer = this.engine.getTransformer();
+    const zoom = transformer.getZoom();
+    const world = transformer.screenToWorld(pointer);
+    const selecting = activeTool === 'select';
+    if (selecting) {
+      if (this.engine.isAdditiveSelection()) return null;
+      const selected = this.engine.getSelectedObjects();
+      const box = selected.length > 0 ? getCombinedBoundingBox(selected, 4 / zoom, objects) : null;
+      const handle = box && HitTest.hitTestHandle(world, box, zoom, pointer.pointerType === 'touch' ? 26 : 12);
+      if (handle && handle !== 'body') return null;
+    }
+    // Notes written over a picture must not stop it playing, but Select still has to be able to pick them.
+    const candidates = selecting ? objects : objects.filter((obj) => obj.type !== 'stroke');
+    const hit = HitTest.findObjectAtPoint(world, candidates, selecting ? 8 / zoom : 0);
+    return hit && isPlayableMedia(hit) ? hit : null;
+  }
+
+  private finishMediaPress(press: MediaPress, pointer: PointerState, event: PointerEvent, route: PointerRoute): void {
+    if (event.type === 'pointercancel' || pointer.action === 'CONTEXT_MENU') return;
+    const isTap = Date.now() - press.startedAt <= MEDIA_TAP_MAX_MS;
+    const editing = this.engine.getActiveToolType() === 'select' && !isTeachingBoard()
+      && !useWhiteboardStore.getState().isPresenterMode;
+    // While editing, a tap also selects so the object can be resized or deleted. While teaching it only plays.
+    // The caller sends the matching 'up' to a route started here.
+    if (!isTap || editing) this.startRouteAtPress(pointer, event, route);
+    else if (this.engine.getSelectedIds().length > 0) this.engine.clearSelection();
+    if (isTap) this.engine.toggleMediaObject(press.objectId);
   }
 
   private cancelRoute(pointer: PointerState, event: PointerEvent, route: PointerRoute): void {

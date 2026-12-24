@@ -37,6 +37,7 @@ import {
   Check,
 } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
+import { WhiteboardEngine } from '../../engine/WhiteboardEngine';
 import { StrokeStyle, TextObject, TextAlign, TeachingToolObject, YouTubeVideoObject, WebAppObject, VideoObject, CompassObject, PdfObject } from '../../types';
 import { CompassToolbar } from '../../teaching-tools/compass/CompassToolbar';
 import { getCombinedBoundingBox } from '../../utils/math.utils';
@@ -140,6 +141,11 @@ export const SelectionActionBar: React.FC = () => {
   // Playback lives on the <video> element, not in the store, so nudge a re-render
   // to swap the play/pause label.
   const [, setVideoTick] = useState(0);
+  useEffect(() => {
+    const refresh = () => setVideoTick((t) => t + 1);
+    window.addEventListener(WhiteboardEngine.MEDIA_STATE_EVENT, refresh);
+    return () => window.removeEventListener(WhiteboardEngine.MEDIA_STATE_EVENT, refresh);
+  }, []);
 
   if (selectedIds.length === 0) {
     return null;
@@ -686,7 +692,7 @@ export const SelectionActionBar: React.FC = () => {
           <>
             <button
               type="button"
-              onClick={() => { engine?.toggleAudioObject(selectedAudio.id); setVideoTick((t) => t + 1); }}
+              onClick={() => { engine?.toggleMediaObject(selectedAudio.id); setVideoTick((t) => t + 1); }}
               title="Play or pause"
               aria-label="Play or pause audio"
               className="px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 text-xs font-bold bg-slate-800 text-emerald-400 border border-emerald-900/50 hover:bg-emerald-900/40"
