@@ -1,6 +1,6 @@
 # My boards: release plan
 
-Written 27 December 2026. Only the ERP release branch is prepared; nothing is live. Commands are for PowerShell.
+Written 27 December 2026. The ERP part was updated later that day, after the question paper fixes went live. Only the ERP release branch is prepared; nothing of My boards is live. Commands are for PowerShell.
 
 **Order: ERP, LMS, whiteboard with the feature off, then switch on.** Each step is safe to stop after. Do not start a step until the check before it passes.
 
@@ -10,11 +10,11 @@ Written 27 December 2026. Only the ERP release branch is prepared; nothing is li
 
 | Site | From | Also goes live with it |
 |---|---|---|
-| ERP | 2 commits, f15d66e9 and b56ef41c | Nothing else, if step 1 is followed |
+| ERP | `release/my-boards`: fbbe97ac and 6d5c9155, plus a merge commit that only brings in what is already live | Nothing else, if step 1 is followed |
 | LMS | `board-sync` into `main` | Anything on `main` not yet deployed. The newest is 11e3e04 (phonics songs and stories) |
 | Whiteboard | `board-sync` into `main` | **The new easier design (e5a6c41), for every teacher at once, even with My boards off** |
 
-**Do not release the ERP with `deploy.ps1 -From dev`.** On 27 December `dev` held 211 commits that are not live (WhatsApp, admissions, marks entry and more), and production held 25 that `dev` lacks. The script would refuse, and merging them just for this would ship all that work.
+**Do not release the ERP with `deploy.ps1 -From dev`.** On 27 December `dev` held 211 commits that are not live (WhatsApp, admissions, marks entry and more), and production held 28 that `dev` lacks. The script would refuse, and merging them just for this would ship all that work.
 
 ## 0. Before the day
 
@@ -28,7 +28,7 @@ Written 27 December 2026. Only the ERP release branch is prepared; nothing is li
 
 ## 1. ERP
 
-A push to `clean-main` is live within minutes. The branch `release/my-boards` is made and pushed, with only these two commits on top of live commit 27a0b643. Its dry run passed on 27 December. On the day, run it again:
+A push to `clean-main` is live within minutes. The branch `release/my-boards` is made and pushed, and was brought up to date with live commit bc96e206 on 27 December (branch at 4e01ae37). Its dry run passed then. On the day, run it again:
 
 ```powershell
 cd D:\xampp-htdocs\wt-board-sync
@@ -37,11 +37,19 @@ git switch release/my-boards
 .\scripts\deploy.ps1 -From release/my-boards -DryRun
 ```
 
-- [ ] The dry run lists exactly **2 commits** and **8 files**. If not, stop.
-- [ ] If it says something is live that you do not have, the live site has moved on. Stop and make the branch again from the newest `clean-main`.
+- [ ] The dry run lists exactly **3 commits** and **8 files**. If not, stop.
+      The commits are fbbe97ac, 6d5c9155 and "Merge live (clean-main) into release/my-boards".
+- [ ] If it says something is live that you do not have, the live site has moved on. Bring the branch up to date, then do the dry run again:
+
+```powershell
+git merge --no-ff origin/clean-main -m "Merge live (clean-main) into release/my-boards"
+```
+
+Each time this is done, the dry run lists one more "Merge live" commit (4, then 5). It must still list 8 files. If the merge reports a conflict, run `git merge --abort` and stop.
+
 - [ ] Copy the rollback line it prints: ______________________________
 
-Then deploy. The script cannot check this change itself, so it is told to skip that and the check is done by hand:
+Then deploy. The script cannot check this change itself, so it is told to skip that and the check is done by hand. It asks for the number of commits: type the number from the dry run.
 
 ```powershell
 .\scripts\deploy.ps1 -From release/my-boards -SkipVerify
@@ -58,15 +66,16 @@ curl.exe -s -o NUL -w "%{http_code}" -X POST "https://erp.jaihind.school/public/
 
 The three new tables are created by themselves on first use.
 
-**Way back:** if nobody has deployed since, use the rollback line. If someone has, that line would also remove their work, so undo only these two commits instead:
+**Way back:** if nobody has deployed since, use the rollback line. If someone has, that line would also remove their work, so undo only the two My boards commits instead. (Tested on 27 December in a temporary copy: it gives back exactly the version live before.)
 
 ```powershell
 git fetch origin
 git switch --no-track -c undo/my-boards origin/clean-main
-git log --oneline -10
-git revert <second commit> <first commit>
+git revert --no-edit 6d5c9155 fbbe97ac
 .\scripts\deploy.ps1 -From undo/my-boards -SkipVerify
 ```
+
+Never use an older rollback line, such as one ending at 27a0b643: it would also remove the question paper fixes that went live on 27 December.
 
 The tables and saved boards stay, and do no harm.
 
