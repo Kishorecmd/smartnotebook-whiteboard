@@ -18,7 +18,7 @@ Tick each box, or write what happened instead.
 
 **The look changed after that test.** The toolbar, top bar and panels are now purple and white, and the pens were fixed. Please do section B again on the TV.
 
-**Sections E to I are newer** (live on 27 December 2026, the latest version is 41bf632). They have not been reported on a real TV yet.
+**Sections E to I are newer** (live on 27 December 2026, the latest version is 40fbca6). They have not been reported on a real TV yet.
 
 You need a PDF of three or more pages, with upright and wide pages if you can. Use one with no student names.
 
@@ -91,6 +91,8 @@ If the page is blank, photograph it and write down the model and browser version
 - [ ] Choose a colour in the panel, then another with **Colour** on the toolbar (on a phone, under **More**). The pen uses the last colour chosen.
 - [ ] In **Settings**, **Hold to straighten lines and shapes** is ticked. Draw a circle and hold still at the end. It becomes neat and keeps the look of the pen.
 - [ ] **Crayon:** draw with **Soft**, **Classic** and **Heavy**. Each looks different, and the line does not flicker while you draw.
+- [ ] **Calligraphy:** write a few letters. Strokes going down are thicker than strokes going up.
+- [ ] Tap **Shapes**. Choose **Oval**, a colour under **Fill** and **Dashed** under **Border**, then draw it. It appears as chosen.
 - [ ] **Magic Pen**, then **Settings**: with **1s** the ink fades. With **Never** it stays. **Spotlight** and **Magnifier** follow the finger, and close when another pen is chosen.
 - [ ] Set the page background to **Blackboard**. Marker and Highlighter can be seen.
 - [ ] If you have a stylus, draw with it. After that a finger may only select and move: to change this, open the menu (three lines) > **Pen, touch and palm** > **Draw with finger** > **Always**.
