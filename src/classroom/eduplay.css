@@ -1,0 +1,136 @@
+/* EduPlay classroom chrome. Keep the drawing surface and document colours independent. */
+.cs-workspace.edu-screens {
+  --sc-primary:#5140ce; --sc-primary-hover:#372997; --sc-bg:#f5f5ff;
+  --sc-line:#dcdff6; --sc-ink:#192850; --sc-muted:#495879; --sc-success:#e9e5ff;
+  --ink:#192850; --green:#5140ce; --muted:#516180;
+}
+.cs-workspace .sc-header button.circle-launch {
+  background:#ede9ff;color:#3d289c;display:flex;align-items:center;justify-content:center;
+  padding:0 12px;gap:7px;min-height:46px;border:1px solid #d7cffb;border-radius:15px;
+  font-size:14px;font-weight:750;white-space:nowrap;flex:none
+}
+.cs-workspace .sc-header .cs-school-brand{overflow:hidden}
+.cs-workspace .sc-header .cs-school-brand img{flex:none}
+.cs-workspace .sc-header .cs-school-brand b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-workspace .sc-header .cs-school-brand div{min-width:0}
+.cs-workspace .sc-header .sc-class-switch{min-width:0;max-width:20vw}
+.cs-workspace .sc-header .sc-class-switch b{overflow:hidden;text-overflow:ellipsis}
+.cs-workspace .sc-header .sc-mode-button{border-radius:16px}
+.cs-workspace .sc-header .sc-clock{color:var(--sc-ink)}
+.edu-screens .cs-header.sc-header,.edu-screens .sc-rail{background:#fff}
+.edu-screens.cs-bg-meadow{background:linear-gradient(155deg,#e2f6ff,#f1eaff 63%,#fff3df)}
+.edu-screens.cs-bg-meadow .cs-hill{background:#b0e8e88c}
+.edu-screens.cs-bg-meadow .cs-hill-front{background:#ada3f65c}
+.edu-screens.cs-bg-meadow .cs-sun{background:#ffdc73;opacity:.6;box-shadow:0 0 0 14px #ffffff46}
+.cs-workspace .sc-rail button:not([aria-current]):not(:disabled):nth-child(3n+1) svg{color:#cd4b31}
+.cs-workspace .sc-rail button:not([aria-current]):not(:disabled):nth-child(3n+2) svg{color:#5444d4}
+.cs-workspace .sc-rail button:not([aria-current]):not(:disabled):nth-child(3n) svg{color:#008174}
+.cs-workspace .sc-rail button[aria-current]{background:linear-gradient(135deg,#6653dd,#4131b6);box-shadow:0 4px 10px #4734c334}
+.edu-screens .cs-screen-switch,.edu-screens .cs-template-link {
+  background:white;color:#28376c;border:1px solid #dadcf4;border-radius:14px;min-height:44px;
+  font-weight:700;font-size:14px;box-shadow:0 3px 8px #3427650d
+}
+.edu-screens .cs-screen-switch{max-width:42%;min-width:0}
+.edu-screens .cs-screen-switch span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edu-screens .cs-screen-switch small{font-size:12px;white-space:nowrap}
+.edu-screens .cs-screen-number{background:#e6e2ff;color:#4835c9;flex:none}
+.edu-screens .cs-template-link:last-child,.edu-screens .cs-primary{background:#5140ce;border-color:#5140ce;color:white}
+.edu-screens .cs-primary:hover,.edu-screens .cs-template-link:last-child:hover{background:#372997}
+.edu-screens .cs-widget{--tint:#e3e9ff;--accent:#304caf;border:2px solid white;border-radius:24px;box-shadow:0 8px 24px #32327916,0 2px 5px #32327914;background:white;color:#1c2850}
+.edu-screens .cs-widget-text,.edu-screens .cs-widget-spinner{--tint:#eae4ff;--accent:#5639bf}
+.edu-screens .cs-widget-timer,.edu-screens .cs-widget-groups,.edu-screens .cs-widget-traffic{--tint:#c9f6e9;--accent:#006955}
+.edu-screens .cs-widget-symbols,.edu-screens .cs-widget-dice,.edu-screens .cs-widget-random{--tint:#ffedc2;--accent:#88420f}
+.edu-screens .cs-widget-score,.edu-screens .cs-widget-sound{--tint:#ffe1ef;--accent:#9e285c}
+.edu-screens .cs-widget.cs-selected{border-color:var(--accent);box-shadow:0 8px 30px #41379d25}
+.edu-screens .cs-widget-header{background:var(--tint);border:0;min-height:44px;padding:0 8px 0 14px}
+.edu-screens .cs-widget-header .cs-widget-handle{color:var(--accent);font-size:14px!important;font-weight:750!important}
+.edu-screens .cs-widget-action{width:34px;height:34px;color:var(--accent);border-radius:12px}
+.edu-screens .cs-widget-action:hover{background:#fff}
+.edu-screens .cs-widget .cs-eyebrow{color:var(--accent);font-size:11px;letter-spacing:.09em}
+.edu-screens .cs-note{padding:18px 20px;background:linear-gradient(160deg,#f4efff,white 55%)}
+.edu-screens .cs-note .cs-eyebrow{display:none}
+.edu-screens .cs-note h2{font:800 28px/1.14 Outfit,Inter,sans-serif;font-size:clamp(22px,7.5cqw,40px);color:#29225f;max-width:none;letter-spacing:-.025em;margin:0 0 14px}
+.edu-screens .cs-note h2:before{content:'';display:block;width:66px;height:66px;background:url('../home/mitu.webp') left center/300% 100% no-repeat;margin-bottom:6px}
+.edu-screens .cs-note p{font-size:16px;line-height:1.48;color:#384569;margin-bottom:10px}
+.edu-screens .cs-note-edit{align-self:flex-start;color:#5338b7;background:#eeeaff;font-weight:700}
+.edu-screens .cs-timer-time{color:#00665c;font-weight:750;letter-spacing:-.05em}
+.edu-screens .cs-finished .cs-timer-time{color:#ba3c1c}
+.edu-screens .cs-progress{height:8px;background:#dff6ee}
+.edu-screens .cs-progress span{background:#12ab88}
+.edu-screens .cs-timer-actions .cs-primary{min-height:44px;padding:8px 22px;font-size:16px;background:#007460;border-radius:14px}
+.edu-screens .cs-presets{flex-wrap:wrap}
+.edu-screens .cs-presets button{background:#f0f1fc;color:#344174;min-height:34px;font-size:12px}
+.edu-screens .cs-presets button[aria-pressed=true]{background:#d7f6ea;color:#006955;border-color:#62c7ad}
+.edu-screens .cs-symbols{background:linear-gradient(#fff8e8,white);min-height:100%}
+.edu-screens .cs-symbols p{font-size:15px;color:#505b7c}
+.edu-screens .cs-symbol-options button{min-width:36px;min-height:38px}
+.edu-screens .cs-symbol-options button[aria-pressed=true]{background:#ffe6a0;color:#683800}
+.cs-workspace .sc-dock-bar .cs-dock{border-radius:21px;box-shadow:0 5px 24px #30337018;border-color:#dcdff5}
+.cs-workspace .cs-dock .cs-dock-icon{background:#e8e7ff;color:#5141bd;border-radius:12px;width:40px;height:34px;flex:none}
+.cs-workspace .cs-dock button:nth-of-type(4n+2) .cs-dock-icon{background:#ffdeed;color:#b12c65}
+.cs-workspace .cs-dock button:nth-of-type(4n+3) .cs-dock-icon{background:#ffedc4;color:#99490c}
+.cs-workspace .cs-dock button:nth-of-type(4n) .cs-dock-icon{background:#ccf7ec;color:#006c61}
+.cs-workspace .cs-dock button:hover .cs-dock-icon{transform:translateY(-2px)}
+.edu-screens .cs-panel{background:#f7f7ff;color:#1d2656}
+.edu-screens .cs-panel h2,.edu-screens .cs-template-card h3{font-family:Outfit,Inter,sans-serif;color:#24275b}
+.edu-screens .cs-template-card{border-radius:21px;border:2px solid white;box-shadow:0 3px 10px #3020670f}
+.edu-screens .cs-template-card:hover{border-color:#6753da}
+.edu-screens .cs-template-card p,.edu-screens .cs-template-card small{color:#37426a}
+.cs-workspace .live-dialog{background:#f9f9ff;color:#202853;border-radius:24px}
+.cs-workspace .live-dialog h2,.cs-workspace .live-dialog h3{color:#252458}
+.cs-workspace .sc-more-tools button,.cs-workspace .sc-class-list button,.cs-workspace .lms-lessons-course{background:white;border:1px solid #d8dcf7;color:#2c336b;border-radius:16px}
+.cs-workspace .sc-more-tools button:nth-child(3n+1){background:#e9e6ff}
+.cs-workspace .sc-more-tools button:nth-child(3n+2){background:#d9f8ef}
+.cs-workspace .live-dialog .live-primary,.cs-workspace .sc-class-list button[aria-current=true]{background:#5041c6;color:white;border-color:#5041c6}
+.cs-workspace .sc-class-list button[aria-current=true] small{color:white}
+.cs-workspace .live-student-list>div{border-radius:12px;background:#fff}
+.cs-workspace .gm-overlay{background:linear-gradient(145deg,#f9faff,#eeecff);color:#212751}
+.cs-workspace .gm-library-header h1{color:#272060}
+.cs-workspace .gm-tile-card{border-radius:22px;box-shadow:0 6px 18px #44469c14}
+.wb-workspace.wb-workspace{--wb-ink:#202952;--wb-muted:#535e80;--wb-green:#5140ce;--wb-line:#dce0f6}
+.wb-workspace .wb-header{background:#f7f7fffa;border-color:#dce1f8}
+.wb-workspace .wb-brand-mark,.wb-workspace .wb-present-button{background:#5040ca;color:white}
+.wb-workspace .wb-page-card[aria-current=true],.wb-workspace .wb-menu-item:hover{background:#ece9ff;color:#372699}
+.wb-workspace .main-toolbar-strip{border-color:#d7daf7;box-shadow:0 4px 18px #372e7a1c}
+.cs-workspace .circle-dialog{width:min(1120px,96vw);max-width:96vw;max-height:95vh;overflow:auto;box-sizing:border-box;margin:auto;background:#f5f5ff;padding:clamp(12px,2vw,30px);border:0;border-radius:26px;color:#202853}
+.circle-dialog::backdrop{background:#17153db5}
+.circle-dialog header,.circle-dialog section,.circle-dialog .wx-banner{display:flex;align-items:center;gap:16px;justify-content:space-between}
+.circle-dialog header h2,.circle-dialog section h3,.circle-dialog section p{font:750 clamp(18px,2vw,30px)/1.22 Outfit,Inter,sans-serif;margin:0}
+.circle-dialog header strong{margin-left:auto;font-size:17px}
+.cs-workspace .circle-dialog header button,.circle-dialog section button{border:none;background:#4b39c6;color:white;border-radius:14px;min-height:46px;padding:8px 14px;font-weight:700;flex:none}
+.cs-workspace .circle-dialog button.wx-banner{margin:16px 0;border:2px solid white;border-radius:22px;justify-content:center;width:100%;min-height:112px;padding:8px;gap:5vw}
+.circle-dialog .wx-banner .wx-art{font-size:min(18vh,14vw)}
+.circle-topics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.circle-dialog .circle-topics button{display:grid;justify-items:center;align-content:center;gap:6px;border:3px solid white;border-radius:20px;padding:14px 4px;color:#192853;background:#ffe0cd}
+.circle-topics button:nth-child(2){background:#caf7ed}
+.circle-topics button:nth-child(3){background:#e4ddff}
+.circle-topics button:nth-child(4){background:#ffe3ef}
+.circle-topics button:nth-child(5){background:#ffedab}
+.circle-dialog .circle-topics button[aria-pressed=true]{border-color:#5341d3}
+.circle-topics img{width:min(12vw,19vh);max-width:95%;aspect-ratio:1;border-radius:24%}
+.circle-topics span{text-transform:capitalize;font-weight:700}
+.circle-topics b{font-size:clamp(14px,1.5vw,22px)}
+.circle-dialog section{margin-top:16px;padding:14px 20px;background:white;border-radius:20px;min-height:78px}
+.circle-dialog section p{color:#00725b;font-size:20px}
+@media(max-width:1250px){.circle-launch span,.edu-screens .sc-weather>span,.edu-screens .sc-weather-none{display:none}}
+@media(max-width:1040px){.cs-workspace .sc-header .sc-sync span,.edu-screens .sc-header .sc-weather{display:none}}
+@media(max-width:760px){
+ .circle-topics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .circle-topics button:nth-child(3){grid-column:span 2}
+ .circle-dialog header strong,.edu-screens .cs-screen-switch small,.edu-arrange span{display:none}
+ .circle-dialog section{flex-direction:column;align-items:start}
+ .edu-screens .sc-screens-bar{padding:0 6px;gap:4px}
+ .edu-screens .sc-screens-actions{gap:4px}
+ .edu-screens .cs-template-link{font-size:12px;padding:6px}
+ .cs-workspace .sc-header .sc-clock{display:none}
+}
+@media(max-width:550px){
+ .edu-screens .cs-template-link svg{display:none}
+ .edu-screens .cs-template-link.edu-arrange svg{display:block}
+ .cs-workspace .sc-header .cs-school-brand{display:none}
+ .cs-workspace .sc-header button.circle-launch,.cs-workspace .sc-header .sc-sync,.cs-workspace .sc-header .sc-mode-button{padding:0 7px}
+ .cs-workspace .sc-header .sc-class-switch{padding:0 4px;font-size:12px;gap:2px;max-width:28vw}
+}
+@media(prefers-reduced-motion:reduce){.cs-workspace .circle-topics img{display:none}.cs-workspace .cs-dock button:hover .cs-dock-icon{transform:none}}
+
+@media(max-width:1000px){.edu-screens .edu-arrange{display:none}}
