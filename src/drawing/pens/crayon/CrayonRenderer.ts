@@ -1,7 +1,7 @@
 import { Point } from '../../../types';
 import { PenPreset } from '../PenPreset';
 import { buildVertices, fillRibbon, smoothPoints, stableJitter } from '../PenEngine';
-import { getCrayonTexture, seedFromPoints } from './CrayonTexture';
+import { getCrayonTexture, getWaxPattern, seedFromPoints } from './CrayonTexture';
 
 export class CrayonRenderer {
   public static render(
@@ -17,8 +17,27 @@ export class CrayonRenderer {
     // Retrieve crayon parameters (or fallback to presets if not strictly provided)
     const density = preset.textureDensity ?? 0.65;
     const roughness = preset.roughness ?? 0.5;
-    // Crayon strokes generate a seed on commit, but active strokes can just use points
-    const seed = preset.textureSeed ?? seedFromPoints(points);
+    // New strokes use one pressure-aware fill, including taps. This keeps the
+    // opacity control linear and avoids dark seams on slow, overlapping marks.
+    if (preset.textureSeed != null) {
+      const seed = preset.textureSeed;
+      const pattern = getWaxPattern(ctx, color, density, roughness, seed);
+      const vertices = buildVertices(points, preset, size);
+      for (const v of vertices) {
+        const grain = Math.floor(v.x * 3 + v.y * 7);
+        v.width *= 1 + stableJitter(seed + grain) * roughness * 0.13;
+      }
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.globalCompositeOperation = preset.compositeMode || 'source-over';
+      ctx.fillStyle = pattern ?? color;
+      fillRibbon(ctx, vertices);
+      ctx.restore();
+      return;
+    }
+
+    // Replay older, unseeded boards with their original texture and coverage.
+    const seed = seedFromPoints(points);
 
     // Fetch the cached procedural canvas pattern
     const pattern = getCrayonTexture({ color, size, density, roughness, seed }, ctx);

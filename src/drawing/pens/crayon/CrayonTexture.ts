@@ -109,3 +109,50 @@ export function seedFromPoints(points: { x: number, y: number }[]): number {
   const p3 = points[points.length - 1];
   return Math.abs(Math.floor((p1.x * 13) + (p2.y * 31) + (p3.x * 17) + points.length));
 }
+
+
+// A small bank of repeatable wax patterns keeps the cache bounded even on a
+// busy classroom board. Width changes only affect the outline, not paper grain.
+const waxCache = new Map<string, CanvasPattern>();
+const SIDE = 96;
+
+export function waxGrain(seed: number, density: number, roughness: number): Uint8ClampedArray {
+  const rand = mulberry32(seed);
+  const grain = new Uint8ClampedArray(SIDE * SIDE);
+  const clusters = Array.from({ length: 24 * 24 }, () => rand());
+  for (let i = 0; i < grain.length; i++) {
+    const patch = clusters[Math.floor(i / (SIDE * 4)) * 24 + Math.floor((i % SIDE) / 4)];
+    const tooth = rand() * 0.7 + patch * 0.3;
+    const base = 0.42 + density * 0.58;
+    const gaps = Math.min(1, Math.max(0, (tooth - density * 0.56) * 2.7));
+    grain[i] = 255 * base * (1 - gaps * (0.58 + roughness * 0.44));
+  }
+  return grain;
+}
+
+export function getWaxPattern(ctx: CanvasRenderingContext2D, color: string, density: number,
+  roughness: number, seed: number): CanvasPattern | null {
+  const variant = seed & 7;
+  const key = [color, density, roughness, variant].join('/');
+  const cached = waxCache.get(key);
+  if (cached) return cached;
+  if (typeof document === 'undefined' && typeof OffscreenCanvas === 'undefined') return null;
+  const tile = typeof OffscreenCanvas !== 'undefined'
+    ? new OffscreenCanvas(SIDE, SIDE) : document.createElement('canvas');
+  tile.width = tile.height = SIDE;
+  const brush = tile.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  if (!brush) return null;
+  const pixels = brush.createImageData(SIDE, SIDE);
+  const grain = waxGrain(variant, density, roughness);
+  for (let i = 0; i < grain.length; i++) pixels.data[i * 4 + 3] = grain[i];
+  brush.putImageData(pixels, 0, 0);
+  brush.globalCompositeOperation = 'source-in';
+  brush.fillStyle = color;
+  brush.fillRect(0, 0, SIDE, SIDE);
+  const pattern = ctx.createPattern(tile, 'repeat');
+  if (pattern) {
+    if (waxCache.size >= 96) waxCache.delete(waxCache.keys().next().value!);
+    waxCache.set(key, pattern);
+  }
+  return pattern;
+}
