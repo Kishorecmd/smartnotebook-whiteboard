@@ -57,7 +57,12 @@ vi.stubGlobal('fetch', calls);
 
 const store = () => useWhiteboardStore.getState();
 const state = (doc = store().document) => boardState(doc, useAccount.getState().user, useAccount.getState().links);
-const draw = (title: string) => store().setDocumentTitle(title);
+/** Two changes by a person never fall in the same millisecond, which is how the app tells them apart. */
+const draw = (title: string) => {
+  const before = Date.now();
+  while (Date.now() === before) { /* the clock moves on within a millisecond */ }
+  store().setDocumentTitle(title);
+};
 const moment = () => new Promise((resolve) => setTimeout(resolve, 5));
 const elsewhere = (id: string, title: string) => { const b = boards.get(id)!; boards.set(id, { version: b.version + 1, title, package: JSON.stringify({ ...JSON.parse(b.package), title, updatedAt: Date.now() + 5000 }) }); };
 const uploads = () => calls.mock.calls.filter(([, options]) => options?.method === 'PUT').length;
