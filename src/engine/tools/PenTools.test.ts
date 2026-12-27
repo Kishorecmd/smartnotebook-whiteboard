@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { waxGrain } from '../../drawing/pens/crayon/CrayonTexture';
 import { StrokeRenderer } from '../../canvas/StrokeRenderer';
 import { BUILT_IN_PENS, PenRegistry, patternForSize } from '../../drawing/pens';
 import { drawingColour } from '../../store/slices/toolSlice';
@@ -59,7 +60,7 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('a tap', () => {
-  it.each(BUILT_IN_PENS.filter((pen) => pen.id !== 'magic' && pen.id !== 'crayon').map((pen) => pen.id))('leaves a dot with the %s pen', (activePenId) => {
+  it.each(BUILT_IN_PENS.filter((pen) => pen.id !== 'magic').map((pen) => pen.id))('leaves a dot with the %s pen', (activePenId) => {
     const { objects, draw } = setup({ activePenId });
     draw([{ x: 50, y: 50 }]);
     const { ctx, calls } = recorder();
@@ -178,4 +179,43 @@ it('shows the colour the pen will really use', () => {
   const settings = { tool: 'pen', activePenId: 'fine', color: '#111111', penColorOverride: '#dc2626' } as ToolSettings;
   expect(drawingColour(settings)).toBe('#dc2626');
   expect(drawingColour({ ...settings, tool: 'shape' })).toBe('#111111');
+});
+
+
+describe('wax crayon', () => {
+  it('keeps a single texture through live preview and commit', () => {
+    const { engine, draw, objects } = setup({ activePenId: 'crayon', penTextureDensityOverride: 0.3, penRoughnessOverride: 0.8 });
+    const renderer = engine.getRenderer();
+    engine.getRenderer = () => renderer;
+    draw(line);
+    const saved = objects[0] as FreehandStroke;
+    const seed = saved.penSettings?.textureSeed;
+    expect(seed).toEqual(expect.any(Number));
+    expect(saved.penSettings).toMatchObject({ textureDensity: 0.3, roughness: 0.8 });
+    expect(renderer.setActiveStroke.mock.calls.length).toBeGreaterThan(1);
+    for (const [, preview] of renderer.setActiveStroke.mock.calls) {
+      if (preview) expect(preview.penSettings.textureSeed).toBe(seed);
+    }
+  });
+
+  it('applies opacity once, even when a stroke crosses itself', () => {
+    const { draw, objects } = setup({ activePenId: 'crayon', penOpacityOverride: 0.4 });
+    draw([...line, ...line.slice().reverse()]);
+    const { ctx, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, objects[0] as FreehandStroke);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ op: 'fill', alpha: 0.4 });
+  });
+
+  it('makes visible, repeatable grain with increasing coverage', () => {
+    const soft = waxGrain(2, 0.3, 0.8);
+    const classic = waxGrain(2, 0.65, 0.5);
+    const heavy = waxGrain(2, 0.9, 0.2);
+    expect(classic).toEqual(waxGrain(2, 0.65, 0.5));
+    const mean = (a: Uint8ClampedArray) => a.reduce((n, v) => n + v, 0) / a.length;
+    expect(mean(soft)).toBeGreaterThan(45);
+    expect(mean(classic)).toBeGreaterThan(mean(soft) + 25);
+    expect(mean(heavy)).toBeGreaterThan(mean(classic) + 25);
+    expect(new Set(heavy).size).toBeGreaterThan(20);
+  });
 });

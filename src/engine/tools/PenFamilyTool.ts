@@ -61,6 +61,8 @@ export class PenFamilyTool implements ITool {
     // A copy: the registered preset is shared, so it must stay as it is.
     const preset: PenPreset = { ...base, ...patternForSize(base, size) };
     if (preset.renderMode === 'crayon') {
+      // Pick the grain once, then carry it through previews, shape snaps and undo.
+      preset.textureSeed = Math.floor(Math.random() * 0x7fffffff);
       preset.textureDensity = settings.penTextureDensityOverride ?? preset.textureDensity;
       preset.roughness = settings.penRoughnessOverride ?? preset.roughness;
     }
