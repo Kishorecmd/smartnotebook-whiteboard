@@ -112,7 +112,6 @@ export class WhiteboardEngine {
     magicPenMode: 'ink',
     magicPenDuration: 3000,
     magicPenMagnification: 2.0,
-    magicPenPermanent: false,
   };
 
   // Document objects in current page
@@ -343,7 +342,13 @@ export class WhiteboardEngine {
 
   public updateToolSettings(newSettings: Partial<ToolSettings>): void {
     this.handwritingGrouping.reset();
+    const { activePenId, magicPenMode } = this.settings;
     this.settings = { ...this.settings, ...newSettings };
+    // Leaving the Magic Pen's spotlight or magnifier brings the whole page back.
+    if (this.settings.activePenId !== activePenId || this.settings.magicPenMode !== magicPenMode) {
+      if (this.spotlightPosition) this.setSpotlight(null);
+      if (this.magnifierPosition) this.setMagnifier(null);
+    }
     if (newSettings.tool) {
       this.setActiveTool(newSettings.tool);
     }

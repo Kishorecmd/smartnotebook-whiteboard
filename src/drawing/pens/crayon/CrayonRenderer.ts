@@ -1,6 +1,6 @@
 import { Point } from '../../../types';
 import { PenPreset } from '../PenPreset';
-import { buildVertices, smoothPoints, stableJitter } from '../PenEngine';
+import { buildVertices, fillRibbon, smoothPoints, stableJitter } from '../PenEngine';
 import { getCrayonTexture, seedFromPoints } from './CrayonTexture';
 
 export class CrayonRenderer {
@@ -59,50 +59,21 @@ export class CrayonRenderer {
     // Use buildVertices to get pressure-responsive widths for each point
     const vertices = buildVertices(points, preset, size);
     
-    // Draw segment by segment to allow width variation and natural overlap accumulation
     const edgeOffset = size * roughness * 0.2;
     
-    // Base pass (solid but textured)
-    for (let i = 1; i < vertices.length; i++) {
-      const a = vertices[i - 1];
-      const b = vertices[i];
-      
-      const width = (a.width + b.width) / 2;
-      
-      // Simulate pressure affecting coverage by skipping some strokes if pressure is extremely low
-      // Actually, variable width handles most of the pressure dynamics visually.
-      
-      ctx.beginPath();
-      ctx.lineWidth = width;
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
+    // Each pass is one filled shape, so the wax is even along the line however
+    // slowly it was drawn. Two base passes give the usual coverage.
+    fillRibbon(ctx, vertices);
+    fillRibbon(ctx, vertices);
 
-    // Edge roughness pass (lighter, smaller offset pass to break the perfectly smooth geometry)
+    // Lighter pass nudged off-axis, to break the perfectly smooth edge.
     if (roughness > 0) {
-      ctx.globalAlpha = opacity * 0.6; // Lighter on edges
-      
-      for (let i = 1; i < vertices.length; i++) {
-        const a = vertices[i - 1];
-        const b = vertices[i];
-        
-        const width = ((a.width + b.width) / 2) * (0.8 + roughness * 0.3);
-        
-        // Jitter offsets
-        const sA = seed + i;
-        const sB = seed + i + 1;
-        const aX = a.x + stableJitter(sA) * edgeOffset;
-        const aY = a.y + stableJitter(sA + 11) * edgeOffset;
-        const bX = b.x + stableJitter(sB) * edgeOffset;
-        const bY = b.y + stableJitter(sB + 11) * edgeOffset;
-        
-        ctx.beginPath();
-        ctx.lineWidth = width;
-        ctx.moveTo(aX, aY);
-        ctx.lineTo(bX, bY);
-        ctx.stroke();
-      }
+      ctx.globalAlpha = opacity * 0.6;
+      fillRibbon(ctx, vertices.map((v, i) => ({
+        x: v.x + stableJitter(seed + i + 1) * edgeOffset,
+        y: v.y + stableJitter(seed + i + 12) * edgeOffset,
+        width: v.width * (0.8 + roughness * 0.3),
+      })));
     }
 
     ctx.restore();

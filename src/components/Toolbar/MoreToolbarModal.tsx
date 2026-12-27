@@ -4,6 +4,7 @@ import {
   Undo2, Redo2, Trash2, GraduationCap, Maximize2, Palette
 } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
+import { drawingColour } from '../../store/slices/toolSlice';
 import { ToolButton } from './ToolButton';
 import { PopoverType } from './ContextToolbar';
 import { LayoutMode } from '../../core/responsive';
@@ -56,7 +57,7 @@ export const MoreToolbarModal: React.FC<MoreToolbarModalProps> = ({
       case 'color':
         return (
           <button key={id} className="flex flex-col items-center justify-center rounded-2xl transition-all hover:bg-slate-800 p-2 gap-1 w-full" onClick={() => handleTool(() => onSelectPopover('color'))}>
-            <div className="w-6 h-6 rounded-full border-2 border-slate-600 shadow-inner" style={{ backgroundColor: toolSettings.color }} />
+            <div className="w-6 h-6 rounded-full border-2 border-slate-600 shadow-inner" style={{ backgroundColor: drawingColour(toolSettings) }} />
             <span className="text-[10px] font-medium text-slate-300">Colour</span>
           </button>
         );

@@ -163,8 +163,8 @@ export const DASHED_PEN: PenPreset = {
 export const MAGIC_PEN: PenPreset = {
   id: 'magic',
   name: 'Magic Pen',
-  type: 'special-pen' as any,
-  icon: '✨',
+  type: 'special-pen',
+  icon: '🌟',
   group: 'more',
   color: null,
   size: 8,
@@ -177,7 +177,7 @@ export const MAGIC_PEN: PenPreset = {
   minWidthRatio: 0.5,
   maxWidthRatio: 1.5,
   sizePresets: [4, 8, 12, 16],
-  supportsSnapping: true,
+  supportsSnapping: false,
   availableInChildMode: false,
   legacyTool: 'magic_pen',
 };

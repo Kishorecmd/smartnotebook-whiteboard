@@ -1,7 +1,9 @@
 import { Point } from '../../types';
-import { PenPreset } from './PenPreset';
+import { PenPreset, DEFAULT_PRESSURE, widthForPressure } from './PenPreset';
 import {
   buildVertices,
+  fillRibbon,
+  isTap,
   smoothPoints,
   stableJitter,
   sampleAlongPath,
@@ -38,19 +40,20 @@ export class PenRenderer {
     ctx.lineJoin = 'round';
     ctx.globalCompositeOperation = preset.compositeMode;
 
-    const smoothed = smoothPoints(points, preset);
-
     // A tap should leave a mark, whatever the pen.
-    if (smoothed.length === 1) {
-      this.renderDot(ctx, preset, smoothed[0], size);
+    if (isTap(points, size)) {
+      if (preset.renderMode === 'crayon') CrayonRenderer.render(ctx, preset, [points[0]], color, size, opacity);
+      else this.renderDot(ctx, preset, points[0], size);
       ctx.restore();
       return;
     }
 
+    const smoothed = smoothPoints(points, preset);
+
     switch (preset.renderMode) {
       case 'tapered':
       case 'nib':
-        this.renderVariableWidth(ctx, preset, smoothed, size);
+        this.renderVariableWidth(ctx, preset, smoothed, size, opacity);
         break;
       case 'textured':
         this.renderTextured(ctx, preset, smoothed, size, opacity);
@@ -83,8 +86,8 @@ export class PenRenderer {
     point: Point,
     size: number
   ): void {
-    const pressure = point.pressure ?? 0.5;
-    const radius = Math.max(0.5, (size * (0.6 + pressure * 0.4)) / 2);
+    // A little wider than the line, as a full stop is when written by hand.
+    const radius = Math.max(0.75, widthForPressure(preset, size, point.pressure ?? DEFAULT_PRESSURE) * 0.6);
     ctx.beginPath();
     ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
     ctx.fill();
@@ -105,9 +108,17 @@ export class PenRenderer {
     ctx: CanvasRenderingContext2D,
     preset: PenPreset,
     points: Point[],
-    size: number
+    size: number,
+    opacity: number
   ): void {
     const vertices: StrokeVertex[] = buildVertices(points, preset, size);
+
+    // A flat nib also needs its joints filled, or thin gaps open up on curves.
+    const nib = preset.renderMode === 'nib';
+    if (nib || opacity < 1) {
+      fillRibbon(ctx, vertices, !nib);
+      return;
+    }
 
     for (let i = 1; i < vertices.length; i++) {
       const a = vertices[i - 1];

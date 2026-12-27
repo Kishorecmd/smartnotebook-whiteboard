@@ -9,12 +9,16 @@ import { isInkTool, useInking } from './useInking';
 
 export const BottomDock: React.FC = () => {
   const { childFriendlyMode, isPresenterMode, toolSettings, togglePageDrawer } = useWhiteboardStore();
-  const drawing = ['pen', 'pencil', 'brush', 'crayon', 'marker'].includes(toolSettings.tool);
+  const magic = toolSettings.tool === 'pen' && toolSettings.activePenId === 'magic';
+  const drawing = !magic && ['pen', 'pencil', 'brush', 'crayon', 'marker'].includes(toolSettings.tool);
   // While ink is going down the dock steps aside, so writing near the bottom of a
   // big board is never hidden behind it and a resting palm cannot press its buttons.
   const inking = useInking(isInkTool(toolSettings.tool));
   if (childFriendlyMode || isPresenterMode) return null;
-  const hint = toolSettings.tool === 'select' ? 'Tap an object, or drag around several.'
+  const focus = toolSettings.magicPenMode === 'spotlight' || toolSettings.magicPenMode === 'magnifier';
+  const hint = magic && focus ? 'Drag to move it. Choose another pen or tool to close it.'
+    : magic ? (toolSettings.magicPenDuration > 0 ? 'This ink fades by itself.' : 'This ink stays on the page.')
+    : toolSettings.tool === 'select' ? 'Tap an object, or drag around several.'
     : toolSettings.tool === 'pan' ? 'Drag to move around your page.'
     : toolSettings.tool === 'text' ? 'Tap anywhere on the page to type.'
     : toolSettings.tool === 'shape' ? 'Choose a shape, then drag to draw it.'

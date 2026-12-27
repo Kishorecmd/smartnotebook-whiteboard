@@ -108,6 +108,57 @@ function nibWidth(
   return base * (0.85 + pressure * 0.3);
 }
 
+/**
+ * True when the pen barely moved. A tap arrives as a press and a lift at the same
+ * spot, and a canvas draws nothing at all for a line of no length.
+ */
+export function isTap(points: Point[], size: number): boolean {
+  const reach = Math.max(1.5, size * 0.25);
+  const first = points[0];
+  return points.every((p) => Math.hypot(p.x - first.x, p.y - first.y) <= reach);
+}
+
+/**
+ * Dots and dashes far enough apart for the line width, so a wide dotted line still
+ * reads as dots. The usual sizes keep the preset's own spacing.
+ */
+export function patternForSize(preset: PenPreset, size: number): Pick<PenPreset, 'spacing' | 'dashLength'> {
+  if (preset.renderMode === 'dotted') return { spacing: Math.max(preset.spacing ?? 14, size * 1.8) };
+  if (preset.renderMode === 'dashed') {
+    return { spacing: Math.max(preset.spacing ?? 12, size * 2), dashLength: Math.max(preset.dashLength ?? 16, size * 2.5) };
+  }
+  return { spacing: preset.spacing, dashLength: preset.dashLength };
+}
+
+/**
+ * Fills a line of changing width as one shape. Stroking it piece by piece lays
+ * see-through ink over itself at every joint, which shows as a row of dark rings.
+ */
+export function fillRibbon(ctx: CanvasRenderingContext2D, vertices: StrokeVertex[], roundEnds = true): void {
+  ctx.beginPath();
+  for (let i = 0; i < vertices.length; i++) {
+    const b = vertices[i];
+    if (roundEnds || (i > 0 && i < vertices.length - 1)) {
+      ctx.moveTo(b.x + b.width / 2, b.y);
+      ctx.arc(b.x, b.y, b.width / 2, 0, Math.PI * 2);
+      ctx.closePath();
+    }
+    if (i === 0) continue;
+    const a = vertices[i - 1];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < 0.0001) continue;
+    // Same winding as the circles, so overlaps join instead of cutting holes.
+    const nx = -(b.y - a.y) / length / 2;
+    const ny = (b.x - a.x) / length / 2;
+    ctx.moveTo(a.x - nx * a.width, a.y - ny * a.width);
+    ctx.lineTo(b.x - nx * b.width, b.y - ny * b.width);
+    ctx.lineTo(b.x + nx * b.width, b.y + ny * b.width);
+    ctx.lineTo(a.x + nx * a.width, a.y + ny * a.width);
+    ctx.closePath();
+  }
+  ctx.fill();
+}
+
 /** Total path length, used to lay marks out evenly. */
 export function pathLength(points: Point[]): number {
   let total = 0;

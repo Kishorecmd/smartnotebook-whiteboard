@@ -1,9 +1,9 @@
 import { ITool } from './ITool';
-import { Point, StrokeStyle } from '../../types';
+import { FreehandStroke, Point } from '../../types';
 import { createStrokeObject, createShapeObject } from '../../models';
-import { AddObjectCommand } from '../commands/AddObjectCommand';
-import { PenRegistry, PenPreset, readPointerPressure } from '../../drawing/pens';
-import { recogniseShape, type RecognisedShape } from '../shapeRecognition';
+import { PenRegistry, PenPreset, patternForSize, readPointerPressure } from '../../drawing/pens';
+import { neatOutline, recogniseShape, type RecognisedShape } from '../shapeRecognition';
+import { MagicPenTool } from './MagicPenTool';
 import type { SnappedPoint } from '../RulerSnapper';
 import type { WhiteboardEngine } from '../WhiteboardEngine';
 
@@ -23,6 +23,8 @@ interface ActiveStroke {
   hold?: ReturnType<typeof setTimeout>;
   heldAt?: Point;
   shape?: RecognisedShape;
+  /** The recognised shape as a path for this pen to draw. */
+  neat?: Point[];
   snapped?: boolean;
 }
 
@@ -30,6 +32,8 @@ const HOLD_MS = 700;
 /** How far, in screen pixels, a hand may tremble and still count as holding still. */
 const HOLD_SLOP = 7;
 const MIN_SHAPE_SIZE = 60;
+/** Gap between the points of a neat shape, in screen pixels. */
+const NEAT_STEP = 6;
 
 /**
  * The pen family tool. Replaces the single hard-coded pen: behaviour comes from
@@ -39,19 +43,23 @@ const MIN_SHAPE_SIZE = 60;
 export class PenFamilyTool implements ITool {
   public readonly name: string = 'pen';
   private activeStrokes: Map<number, ActiveStroke> = new Map();
+  /** The Magic Pen is chosen like any other pen but fades, or lights up part of the page. */
+  private magic = new MagicPenTool();
+  private magicPointers = new Set<number>();
 
   /** Resolves the pen and the user's size/colour/opacity overrides for it. */
   private resolve(engine: WhiteboardEngine): { preset: PenPreset; color: string; size: number; opacity: number } {
     const settings = engine.getToolSettings();
-    const preset = PenRegistry.getOrDefault(settings.activePenId);
+    const base = PenRegistry.getOrDefault(settings.activePenId);
 
     // A preset may pin its own colour (highlighter, glow); otherwise the user's
     // current colour wins, so switching pens never silently changes colour.
-    const color = settings.penColorOverride || preset.color || settings.color;
-    const size = settings.penSizeOverride ?? preset.size;
-    const opacity = settings.penOpacityOverride ?? preset.opacity;
+    const color = settings.penColorOverride || base.color || settings.color;
+    const size = settings.penSizeOverride ?? base.size;
+    const opacity = settings.penOpacityOverride ?? base.opacity;
 
-    // Apply Crayon specific overrides if the preset is a crayon
+    // A copy: the registered preset is shared, so it must stay as it is.
+    const preset: PenPreset = { ...base, ...patternForSize(base, size) };
     if (preset.renderMode === 'crayon') {
       preset.textureDensity = settings.penTextureDensityOverride ?? preset.textureDensity;
       preset.roughness = settings.penRoughnessOverride ?? preset.roughness;
@@ -67,11 +75,70 @@ export class PenFamilyTool implements ITool {
   private pushPreview(engine: WhiteboardEngine, pointerId: number, active: ActiveStroke): void {
     engine.getRenderer().setActiveStroke(pointerId, {
       tool: active.preset.legacyTool,
-      points: active.points,
+      points: active.neat ?? active.points,
       color: active.color,
       width: active.size,
       opacity: active.opacity,
       penId: active.preset.id,
+      penSettings: this.look(active),
+    });
+  }
+
+  /** How the stroke is drawn, stored with it so it keeps its look for good. */
+  private look({ preset, neat }: ActiveStroke): NonNullable<FreehandStroke['penSettings']> {
+    return {
+      smoothing: neat ? 'off' : preset.smoothing,
+      pressureSensitivity: preset.pressureSensitivity,
+      spacing: preset.spacing,
+      dashLength: preset.dashLength,
+      texture: preset.texture,
+      nibAngle: preset.nibAngle,
+      glowIntensity: preset.glowIntensity,
+      minWidthRatio: preset.minWidthRatio,
+      maxWidthRatio: preset.maxWidthRatio,
+      compositeMode: preset.compositeMode,
+      lineCap: preset.lineCap,
+      renderMode: preset.renderMode,
+      textureDensity: preset.textureDensity,
+      roughness: preset.roughness,
+      textureSeed: preset.textureSeed,
+    };
+  }
+
+  /** Fine Pen and Ballpoint lines look the same as a drawn shape; the other pens would lose their look. */
+  private isPlain({ preset }: ActiveStroke): boolean {
+    return preset.id === 'fine' || preset.id === 'ballpoint';
+  }
+
+  private commitShape(engine: WhiteboardEngine, active: ActiveStroke, { shapeType, start, end }: RecognisedShape): void {
+    if (!this.isPlain(active)) {
+      active.neat ??= neatOutline({ shapeType, start, end }, NEAT_STEP / engine.getTransformer().getZoom());
+      engine.addObject({
+        ...createStrokeObject({
+          tool: active.preset.legacyTool,
+          points: active.neat,
+          color: active.color,
+          width: active.size,
+          opacity: active.opacity,
+        }),
+        penId: active.preset.id,
+        penSettings: this.look(active),
+      });
+      return;
+    }
+    engine.addObject({
+      ...createShapeObject({
+        shapeType,
+        x: Math.min(start.x, end.x),
+        y: Math.min(start.y, end.y),
+        width: Math.abs(end.x - start.x),
+        height: Math.abs(end.y - start.y),
+        strokeColor: active.color,
+        fillColor: 'transparent',
+        strokeWidth: active.size,
+        points: shapeType === 'line' ? [start, end] : undefined,
+      }),
+      opacity: active.opacity,
     });
   }
 
@@ -87,7 +154,7 @@ export class PenFamilyTool implements ITool {
     active.heldAt = { x: point.x, y: point.y };
     if (active.shape) {
       active.shape = undefined;
-      engine.getRenderer().setActiveShapePreview(null);
+      active.neat = undefined;
     }
     if (!this.neatens(engine, active)) return;
     active.hold = setTimeout(() => {
@@ -95,23 +162,9 @@ export class PenFamilyTool implements ITool {
       const shape = recogniseShape(active.points, MIN_SHAPE_SIZE / engine.getTransformer().getZoom());
       if (!shape) return;
       active.shape = shape;
-      engine.getRenderer().setActiveStroke(pointerId, null);
-      engine.getRenderer().setActiveShapePreview({
-        shapeType: shape.shapeType,
-        start: shape.start,
-        current: shape.end,
-        strokeColor: active.color,
-        fillColor: 'transparent',
-        strokeWidth: active.size,
-        strokeStyle: this.strokeStyleOf(active),
-        shiftKey: false,
-      });
+      active.neat = neatOutline(shape, NEAT_STEP / engine.getTransformer().getZoom());
+      this.pushPreview(engine, pointerId, active);
     }, HOLD_MS);
-  }
-
-  private strokeStyleOf(active: ActiveStroke): StrokeStyle {
-    const mode = active.preset.renderMode;
-    return mode === 'dashed' || mode === 'dotted' ? mode : 'solid';
   }
 
   public onPointerDown(
@@ -120,6 +173,11 @@ export class PenFamilyTool implements ITool {
     e: PointerEvent,
     engine: WhiteboardEngine
   ): void {
+    if (engine.getToolSettings().activePenId === 'magic') {
+      this.magicPointers.add(e.pointerId);
+      this.magic.onPointerDown(worldPoint, _screenPoint, e, engine);
+      return;
+    }
     if (engine.getRulerSnapper().handlePointerDown(worldPoint, e.pointerId)) {
       return;
     }
@@ -147,6 +205,10 @@ export class PenFamilyTool implements ITool {
     e: PointerEvent,
     engine: WhiteboardEngine
   ): void {
+    if (this.magicPointers.has(e.pointerId)) {
+      this.magic.onPointerMove(worldPoint, _screenPoint, e, engine);
+      return;
+    }
     if (engine.getRulerSnapper().handlePointerMove(worldPoint, e.pointerId)) {
       return;
     }
@@ -170,6 +232,10 @@ export class PenFamilyTool implements ITool {
     e: PointerEvent,
     engine: WhiteboardEngine
   ): void {
+    if (this.magicPointers.delete(e.pointerId)) {
+      this.magic.onPointerUp(worldPoint, _screenPoint, e, engine);
+      return;
+    }
     if (engine.getRulerSnapper().handlePointerUp(e.pointerId)) {
       return;
     }
@@ -185,21 +251,8 @@ export class PenFamilyTool implements ITool {
     engine.getRulerSnapper().clearSnap(e.pointerId);
 
     if (active.shape) {
-      const { shapeType, start, end } = active.shape;
       engine.getRenderer().setActiveStroke(e.pointerId, null);
-      engine.getRenderer().setActiveShapePreview(null);
-      engine.addObject(createShapeObject({
-        shapeType,
-        x: Math.min(start.x, end.x),
-        y: Math.min(start.y, end.y),
-        width: Math.abs(end.x - start.x),
-        height: Math.abs(end.y - start.y),
-        strokeColor: active.color,
-        fillColor: 'transparent',
-        strokeWidth: active.size,
-        strokeStyle: this.strokeStyleOf(active),
-        points: shapeType === 'line' ? [start, end] : undefined,
-      }));
+      this.commitShape(engine, active, active.shape);
       return;
     }
 
@@ -217,31 +270,7 @@ export class PenFamilyTool implements ITool {
       const start = active.points[0];
       const end = active.points[active.points.length - 1];
 
-      const shape = createShapeObject({
-        shapeType: 'line',
-        x: Math.min(start.x, end.x),
-        y: Math.min(start.y, end.y),
-        width: Math.abs(end.x - start.x),
-        height: Math.abs(end.y - start.y),
-        strokeColor: active.color,
-        fillColor: 'transparent',
-        strokeWidth: active.size,
-        strokeStyle: active.preset.renderMode === 'dashed'
-          ? 'dashed'
-          : active.preset.renderMode === 'dotted'
-            ? 'dotted'
-            : 'solid',
-        points: [start, end],
-      });
-
-      engine.getCommandManager().execute(
-        new AddObjectCommand(
-          shape,
-          () => engine.getObjects(),
-          (objects) => engine.setObjects(objects),
-          'Draw Protractor Line'
-        )
-      );
+      this.commitShape(engine, active, { shapeType: 'line', start, end });
       return;
     }
 
@@ -253,28 +282,7 @@ export class PenFamilyTool implements ITool {
       opacity: active.opacity,
     });
 
-    // Store how the stroke was drawn so it keeps its look for good.
-    const withPen = {
-      ...stroke,
-      penId: active.preset.id,
-      penSettings: {
-        smoothing: active.preset.smoothing,
-        pressureSensitivity: active.preset.pressureSensitivity,
-        spacing: active.preset.spacing,
-        dashLength: active.preset.dashLength,
-        texture: active.preset.texture,
-        nibAngle: active.preset.nibAngle,
-        glowIntensity: active.preset.glowIntensity,
-        minWidthRatio: active.preset.minWidthRatio,
-        maxWidthRatio: active.preset.maxWidthRatio,
-        compositeMode: active.preset.compositeMode,
-        lineCap: active.preset.lineCap,
-        renderMode: active.preset.renderMode,
-        textureDensity: active.preset.textureDensity,
-        roughness: active.preset.roughness,
-        textureSeed: active.preset.textureSeed,
-      },
-    };
+    const withPen = { ...stroke, penId: active.preset.id, penSettings: this.look(active) };
 
     // One completed stroke, one history entry.
     engine.commitHandwritingStroke(withPen, e.pointerType, active.startedAt);
@@ -286,19 +294,20 @@ export class PenFamilyTool implements ITool {
     e: PointerEvent,
     engine: WhiteboardEngine
   ): void {
-    this.dropShape(engine, this.activeStrokes.get(e.pointerId));
+    if (this.magicPointers.delete(e.pointerId)) {
+      this.magic.onPointerCancel(_worldPoint, _screenPoint, e, engine);
+      return;
+    }
+    clearTimeout(this.activeStrokes.get(e.pointerId)?.hold);
     this.activeStrokes.delete(e.pointerId);
     engine.getRulerSnapper().clearSnap(e.pointerId);
     engine.getRenderer().setActiveStroke(e.pointerId, null);
   }
 
-  private dropShape(engine: WhiteboardEngine, active: ActiveStroke | undefined): void {
-    clearTimeout(active?.hold);
-    if (active?.shape) engine.getRenderer().setActiveShapePreview(null);
-  }
-
   public onDeactivate(engine: WhiteboardEngine): void {
-    this.activeStrokes.forEach((active) => this.dropShape(engine, active));
+    this.activeStrokes.forEach((active) => clearTimeout(active.hold));
+    this.magicPointers.clear();
+    this.magic.onDeactivate(engine);
     this.activeStrokes.clear();
     engine.getRulerSnapper().clearAll();
     engine.getRenderer().clearActiveStrokes();

@@ -1,6 +1,6 @@
 import { FreehandStroke, Point } from '../types';
 import { getMidPoint } from '../utils';
-import { PenRegistry, PenRenderer, PenPreset } from '../drawing/pens';
+import { PenRegistry, PenRenderer, PenPreset, isTap } from '../drawing/pens';
 
 export class StrokeRenderer {
   /**
@@ -25,15 +25,20 @@ export class StrokeRenderer {
 
   /**
    * Renders a committed stroke object onto the canvas 2D context.
+   *
+   * Marker and highlighter darken what is under them, which keeps writing on a
+   * white page readable but makes the ink vanish on a blackboard. With `onDark`
+   * they are laid on top instead.
    */
-  public static renderStroke(ctx: CanvasRenderingContext2D, stroke: FreehandStroke): void {
+  public static renderStroke(ctx: CanvasRenderingContext2D, stroke: FreehandStroke, onDark = false): void {
     if (!stroke.visible || stroke.points.length === 0) return;
 
     // Strokes drawn with the pen family render through it. Anything older has no
     // penId and falls through to the original code below, unchanged.
     const preset = this.resolvePreset(stroke);
     if (preset) {
-      PenRenderer.render(ctx, preset, stroke.points, stroke.color, stroke.width, stroke.opacity);
+      const visible: PenPreset = onDark && preset.compositeMode === 'multiply' ? { ...preset, compositeMode: 'source-over' } : preset;
+      PenRenderer.render(ctx, visible, stroke.points, stroke.color, stroke.width, stroke.opacity);
       return;
     }
 
@@ -49,10 +54,10 @@ export class StrokeRenderer {
 
     switch (stroke.tool) {
       case 'marker':
-        ctx.globalCompositeOperation = 'multiply';
+        if (!onDark) ctx.globalCompositeOperation = 'multiply';
         break;
       case 'highlighter':
-        ctx.globalCompositeOperation = 'multiply';
+        if (!onDark) ctx.globalCompositeOperation = 'multiply';
         ctx.lineCap = 'butt'; // Gives that square highlighter look
         break;
       case 'pencil':
@@ -75,7 +80,8 @@ export class StrokeRenderer {
         break;
     }
 
-    const points = stroke.points;
+    // A tap is stored as two points in one place, which would draw as nothing.
+    const points = isTap(stroke.points, stroke.width) ? stroke.points.slice(0, 1) : stroke.points;
 
     // Polygon tools explicitly disable smoothing to preserve their vertices.
     if (stroke.smooth === false && points.length > 1) {
