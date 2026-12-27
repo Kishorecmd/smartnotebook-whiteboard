@@ -52,7 +52,7 @@ It prints a **Network** address. Type that address into the browser of the TV, t
 
 ## 1. ERP
 
-A push to `clean-main` is live within minutes. The branch `release/my-boards` is made and pushed, and was last brought up to date with live commit bc96e206 (branch at 4e01ae37). The paper header fix (ec64b397) has gone live since, so the branch is **one commit behind and must be brought up to date first**. This was rehearsed in a temporary copy on 27 December: no conflict.
+A push to `clean-main` is live within minutes. The branch `release/my-boards` is made and pushed, and was brought up to date with live commit ec64b397 on 27 December (branch at 1d32882c). Its dry run passed then: 4 commits, 8 files. On the day, bring it up to date again. If nothing else has gone live, the merge says "Already up to date":
 
 ```powershell
 cd D:\xampp-htdocs\wt-board-sync
@@ -69,7 +69,7 @@ If the merge reports a conflict, run `git merge --abort` and stop. Then do the d
 
 - [ ] The dry run lists exactly **4 commits** and **8 files**. If not, stop.
       The commits are fbbe97ac, 6d5c9155 and two called "Merge live (clean-main) into release/my-boards".
-- [ ] If it says something is live that you do not have, the live site has moved on again. Repeat `git fetch origin`, the merge and the dry run. Each time, the dry run lists one more "Merge live" commit (5, then 6). It must still list 8 files.
+- [ ] If the merge brought in something new, the dry run lists one more "Merge live" commit (5 instead of 4). It must still list 8 files. If it says something is live that you do not have, repeat `git fetch origin`, the merge and the dry run.
 - [ ] Copy the rollback line it prints: ______________________________
 
 Then deploy. The script cannot check this change itself, so it is told to skip that and the check is done by hand. It asks for the number of commits: type the number from the dry run.
