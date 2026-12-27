@@ -12,7 +12,7 @@ Written and last updated 27 December 2026. Commands are for PowerShell.
 
 | Site | Live commit | What it brought |
 |---|---|---|
-| Whiteboard | 319f099 on `main` | Pull requests 2, 3 and 4, listed below |
+| Whiteboard | 319f099 on `main` | Pull requests 2, 3 and 4. Pull request 5 followed. All are listed below |
 | ERP | 1922ffac on `clean-main` | `teacher-app/class-day`: a class's whole day with each subject teacher's name and photo, for its class teacher only |
 | LMS | Not changed by this work | The word of the day reads its public picture dictionary |
 
@@ -26,6 +26,7 @@ What teachers and families got on the whiteboard:
   - **My boards in accounts**, switched off.
 - **Pull request 3** (493fe4c), the home page: word of the day from the LMS picture dictionary, class and subject teachers' photos, the present and absent names (never in Student mode), and Trichy weather that opens a full-screen lesson.
 - **Pull request 4** (319f099): the **Jaihind EduPlay** lesson template opens with a **Daily learning** page. Animated GIF and WebP pictures now move on the board. Older TVs may show them still.
+- **Pull request 5**, after 319f099: the admissions presentation says classes run from Nursery to Grade 5, and calls the older-student activity a taste of future grades.
 
 After signing in, the school reported that the teacher photos and student names all show.
 
@@ -176,9 +177,10 @@ curl.exe -s https://whiteboard.jaihind.school/api/health
 
 **Way back:** see "The way back for the LMS and whiteboard" in step 0, and undo only the pull request that caused the problem. Boards saved on devices stay there.
 
+- Undo **5**: the admissions page offers "Older students" again, without saying that classes stop at Grade 5.
 - Undo **4**: the Daily learning page goes, and moving pictures stand still.
 - Undo **3**: the home page goes back to the earlier word, weather and attendance cards. The ERP change can stay: nothing else uses it.
-- Undo **2** only as a last step, and undo 4 and 3 first. This takes away the admissions presentation, and older TVs go blank again. The version from before it is probably no longer in hPanel's list, because three deployments followed.
+- Undo **2** only as a last step, and undo 4 and 3 first. This takes away the admissions presentation, and older TVs go blank again. The version from before it is probably no longer in hPanel's list, because more than two deployments followed.
 
 This is a good place to stop for a few days while teachers get used to the new design.
 
