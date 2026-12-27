@@ -15,6 +15,9 @@ export interface LessonTemplate {
   tags: string[];
   pages: Page[];
   builtIn: boolean;
+  /** Set when the pages and pictures are fetched only once a teacher uses the template. */
+  load?: () => Promise<Page[]>;
+  pageCount?: number;
   createdAt: number;
   updatedAt: number;
 }

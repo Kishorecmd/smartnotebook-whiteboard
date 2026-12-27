@@ -1,11 +1,6 @@
-import * as pdfjsLib from 'pdfjs-dist';
+import * as pdfjsLib from './pdfjs';
 import { PdfObject } from '../../types';
 import { MediaManager } from '../MediaManager';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.mjs',
-  import.meta.url
-).toString();
 
 /**
  * Rasterises PDF pages on demand and keeps a small window of them in memory.

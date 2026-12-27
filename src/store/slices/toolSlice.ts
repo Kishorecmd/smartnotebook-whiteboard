@@ -5,6 +5,11 @@ import type { PenOverrides, SliceCreator, ToolSlice } from '../types';
 const ACTIVE_PEN_KEY = 'jhw_active_pen';
 const PEN_OVERRIDES_KEY = 'jhw_pen_overrides';
 const AUTO_GROUPING_KEY = 'jhw_auto_grouping';
+const HOLD_FOR_SHAPE_KEY = 'jhw_hold_for_shape';
+export const loadHoldForShape = (): boolean => {
+  try { return localStorage.getItem(HOLD_FOR_SHAPE_KEY) !== 'off'; } catch { return true; }
+};
+export const saveHoldForShape = (on: boolean): void => persist(HOLD_FOR_SHAPE_KEY, on ? 'on' : 'off');
 const loadAutoGrouping = (): 'off' | 'words' | 'sentences' => {
   try {
     const saved = localStorage.getItem(AUTO_GROUPING_KEY);
@@ -45,6 +50,7 @@ const persist = (key: string, value: unknown) => {
 export const createToolSlice: SliceCreator<ToolSlice> = (set, get) => ({
   toolSettings: {
     autoGrouping: loadAutoGrouping(),
+    holdForShape: loadHoldForShape(),
     tool: 'pen',
     color: '#0f172a',
     penWidth: 4,

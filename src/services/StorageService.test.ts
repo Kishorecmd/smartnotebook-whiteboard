@@ -129,3 +129,13 @@ describe.sequential('StorageService recovery checkpoints', () => {
     expect((await StorageService.listReusableContent()).some((entry) => entry.id === item.id)).toBe(false);
   });
 });
+
+it('never removes media that is added while unused media is being cleared', async () => {
+  await StorageService.saveMedia('unused-old', new Blob(['old']));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const clearing = StorageService.collectUnusedMedia();
+  await StorageService.saveMedia('just-added', new Blob(['new']));
+  await clearing;
+  expect(await StorageService.loadMedia('just-added')).not.toBeNull();
+  expect(await StorageService.loadMedia('unused-old')).toBeNull();
+});

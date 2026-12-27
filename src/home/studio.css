@@ -1,0 +1,67 @@
+.cs-workspace.sc-studio{--sc-primary:#5542ce;--sc-primary-hover:#3b279e;--sc-bg:#f4f6ff;--sc-line:#dfe4f7;--sc-success:#e7e6ff;--sc-ink:#1c2d58;--sc-muted:#49587c;--sc-gap:14px}
+.cs-workspace.sc-studio.theme-1{--sc-bg:#eaeaff;--sc-primary:#623aca}
+.cs-workspace.sc-studio.theme-2{--sc-bg:#e1f8fc;--sc-primary:#0169a3}
+.sc-studio .sc-header,.sc-studio .sc-rail{background:white}
+.sc-studio .sc-rail button:not([aria-current]):nth-child(3n+1) svg{color:#df5a37}
+.sc-studio .sc-rail button:not([aria-current]):nth-child(3n+2) svg{color:#6842d7}
+.sc-studio .sc-rail button:not([aria-current]):nth-child(3n) svg{color:#008892}
+.sc-home{--sky:linear-gradient(115deg,#ffe18d,#fff2c6 50%,#ffcc99);--title:#482854;gap:12px}
+.sc-home.theme-1{--sky:radial-gradient(circle at 70% 34%,#ffffff99 1px,transparent 2px) 0 0/49px 37px,linear-gradient(115deg,#23276c,#6948cf);--title:white}
+.sc-home.theme-2{--sky:radial-gradient(circle at 76% 80%,#ffffff44 8%,transparent 8.3%),linear-gradient(115deg,#61dfd8,#a7efff,#64bcff);--title:#09366a}
+.sc-home .sc-welcome{background:var(--sky);border-radius:24px;align-items:center;padding:5px 20px;gap:12px;flex:none;position:relative}
+.sc-welcome .hello{order:1}.sc-welcome .hello h1,.sc-welcome .hello p{color:var(--title)}.hello p{margin-top:5px;font-weight:500}
+.sc-welcome .controls{order:3;margin-left:auto;display:flex;gap:10px}
+.sc-welcome .sc-admissions-link,.sc-welcome>.sc-link{order:2;margin:0;background:white;border:0;color:#373477;padding:10px;border-radius:14px}
+.sc-welcome .mitu{padding:0;border:0;background:none}.mitu-hop{display:block;animation:hop .55s ease-out}
+.bird{display:block;background:url('./mitu.webp') no-repeat left center/300% 100%;width:clamp(84px,13vh,142px);aspect-ratio:1}
+.b1{background-position:center}.b2{background-position:right}
+.mitu .bird{animation:bob 4s ease-in-out infinite}
+.controls>button,.game button,.choices button{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;min-height:46px;border:0;border-radius:14px;background:white;color:var(--sc-primary);font:inherit;font-weight:700;box-shadow:0 3px 0 #26357520}
+.controls>button:first-child,.game button,.choices button{background:var(--sc-primary);color:white}
+.sc-home button{cursor:pointer;transition:transform .18s,filter .18s}
+.sc-home button:hover{transform:translateY(-2px);filter:brightness(.97)}.sc-home button:active{transform:scale(.96)}
+.sc-home .sc-card{border:1px solid #26235f0d;border-radius:22px;box-shadow:0 4px 0 #282c7410;position:relative;max-height:none}
+.sc-card h2>svg:first-child{color:var(--sc-primary);width:22px;height:22px}
+.sc-home .sc-lesson{background:linear-gradient(120deg,#5140ce,#7855e7);--sc-ink:white;--sc-muted:white;--sc-primary:#ffda62;--sc-success:#ffffff42;color:white}
+.theme-2 .sc-lesson{background:linear-gradient(120deg,#045994,#0484ae)}
+.sc-home .sc-lesson .sc-start{background:#ffdc65;color:#32244f;font-weight:750;border:0;min-height:48px;box-shadow:0 4px 0 #d69935}
+.sc-lesson .sc-progress{margin:5px 0 10px}
+.sc-home .sc-next{background:#ffede3;--sc-primary:#b74a1d;--sc-muted:#934321;--sc-ink:#763122}
+.sc-next:after{content:'📚';font-size:clamp(42px,5vw,78px);position:absolute;right:6%;bottom:4%;pointer-events:none;transform:rotate(9deg)}
+.sc-home .sc-next{padding-right:20%}
+.sc-home .sc-word-day{background:#d5f7f4;--sc-primary:#007979}
+.sc-home .sc-birthday,.sc-home .rewards{background:#ffe5f2;--sc-primary:#b12869}
+.sc-home .sc-period{max-width:none;flex:1 0 109px;padding:8px 10px;justify-content:center;border:0;box-shadow:inset 0 4px #51c2ce}
+.sc-period:nth-child(even){box-shadow:inset 0 4px #ffac66}
+.sc-period:nth-child(3n){box-shadow:inset 0 4px #fa86ae}
+.sc-home .sc-period-now{box-shadow:inset 0 4px #ffda62}
+.sc-home .sc-extras,.sc-home .sc-cards{display:flex;flex-wrap:wrap;flex-shrink:0}
+.sc-home .sc-extras:empty{display:none}
+.sc-home .sc-card{flex:1 1 255px}.sc-home .sc-lesson,.sc-home .sc-objectives{flex-grow:1.45}
+.sc-home .sc-objectives ul:has(li:only-child){grid-template-columns:1fr}
+.sc-home .game>div,.themes b{display:flex;align-items:center;gap:8px}.game strong{font-size:26px;margin-right:auto;animation:hop .45s}.game button{padding:0 12px}
+.themes,.choices{display:grid;gap:10px}.themes button,.choices label{background:#f1f3ff;color:#272455;border:2px solid transparent;display:flex;align-items:center;padding:10px;gap:14px;text-align:left;border-radius:18px;font:inherit}.themes button:nth-child(2){background:#ede6ff}.themes button:last-child{background:#dbf8ff}.themes button[aria-pressed=true]{border-color:#6546db}.themes .bird{width:78px;flex:none}.themes small{display:block;margin-top:4px}.choices input{width:24px;height:24px;accent-color:#5844cc}.choices label{cursor:pointer}
+@keyframes hop{40%{transform:translateY(-10px) rotate(-7deg)}75%{transform:rotate(5deg)}}
+@keyframes bob{50%{transform:translateY(-4px) rotate(3deg)}}
+@media(max-width:950px){.sc-home .sc-welcome{padding:10px;justify-content:center}.sc-welcome .controls{margin:auto}.sc-welcome .hello h1{font-size:23px}.sc-welcome .hello p{font-size:14px}.sc-home .sc-card{flex-basis:285px}.sc-home .sc-next{padding-right:82px}.sc-home .sc-timetable{flex:none}.controls>button{padding:0 10px}}
+@media(prefers-reduced-motion:reduce){.sc-home *{animation:none!important;transition:none!important}}
+
+.sc-home .sc-next{padding-right:92px;justify-content:center}
+.sc-next .sc-next-title{font-size:clamp(26px,2.6vw,40px)}
+.sc-home .sc-next:after{right:5%;bottom:30%;font-size:clamp(50px,6vw,88px)}
+.sc-home .sc-next[data-subject="Science"]:after{content:"🔬"}
+.sc-home .sc-next[data-subject="Art"]:after{content:"🎨"}
+.sc-home .sc-next[data-subject="Music"]:after{content:"🎵"}
+.sc-home .sc-next[data-subject^="Math"]:after{content:"🧮"}
+.sc-home .sc-lesson-time{color:white}
+.sc-lesson .sc-start{--sc-primary:#392e62}
+.sc-home .sc-welcome{isolation:isolate}
+.sc-student-mode .sc-welcome:before{content:"✦  ☁  ☀";white-space:pre;position:absolute;right:31%;font-size:clamp(36px,4vw,68px);color:#fff9;z-index:-1;pointer-events:none}
+.theme-1.sc-student-mode .sc-welcome:before{content:"✦  ☾  ✧"}
+.theme-2.sc-student-mode .sc-welcome:before{content:"○  ◦  ○"}
+@media(max-width:1100px){.sc-student-mode .sc-welcome:before{display:none}}
+@media(max-width:480px){.sc-home .sc-card{min-width:0}.sc-home .sc-next{padding-right:80px}.sc-home .sc-welcome .hello{text-align:center}.sc-home .sc-welcome .controls{flex-wrap:wrap;justify-content:center}}
+.cs-workspace.sc-studio{background:var(--sc-bg)}
+.sc-home.theme-1 .controls>button:first-child{background:#ffdc65;color:#32244f}
+.sc-studio .cs-landscape{display:none}
+.sc-home .sc-timetable{flex:none}

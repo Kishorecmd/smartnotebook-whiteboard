@@ -1,5 +1,27 @@
 @import "tailwindcss";
 
+/* The components use primary-* and these animations everywhere; without them here Tailwind drops the classes, which
+   left chosen shapes, border styles and the Present pen as white on white. */
+@theme {
+  --color-primary-50: #f2f7ee;
+  --color-primary-100: #e4eedb;
+  --color-primary-200: #cbdebd;
+  --color-primary-300: #a4c492;
+  --color-primary-400: #7ba468;
+  --color-primary-500: #4a7a5e;
+  --color-primary-600: #365f4c;
+  --color-primary-700: #2b4d3d;
+  --color-primary-800: #243f33;
+  --color-primary-900: #1d3329;
+  --color-primary-950: #0f1d17;
+  --animate-fade-in: wb-fade-in .15s ease-out;
+  --animate-scale-up: wb-scale-up .15s ease-out;
+  --animate-slide-up: wb-slide-up .2s ease-out;
+  @keyframes wb-fade-in { from { opacity: 0; } }
+  @keyframes wb-scale-up { from { opacity: 0; scale: .96; } }
+  @keyframes wb-slide-up { from { opacity: 0; translate: 0 24px; } }
+}
+
 @layer base {
   * {
     -webkit-tap-highlight-color: transparent;
@@ -230,7 +252,7 @@
     }
   }
 
-  @media (min-width: 600px) and (max-height: 520px) {
+  @media (min-width: 600px) and (max-height: 599px) {
     .pen-tools-layout {
       flex-direction: row;
       align-items: flex-end;

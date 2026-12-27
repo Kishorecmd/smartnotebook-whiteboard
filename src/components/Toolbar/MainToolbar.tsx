@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   MousePointer, Hand, Pen, Highlighter, Eraser, Shapes, Type, Image as ImageIcon,
-  Undo2, Redo2, Trash2, GraduationCap, MoreHorizontal
+  Undo2, Redo2, Trash2, GraduationCap, MoreHorizontal, X
 } from 'lucide-react';
 import { ToolButton } from './ToolButton';
 import { SplitToolButton } from './SplitToolButton';
@@ -11,6 +11,8 @@ import { MoreToolbarModal } from './MoreToolbarModal';
 import { useWhiteboardStore } from '../../store';
 import { FileImportService } from '../../services/FileImportService';
 import { visibleWorldBox } from '../../utils';
+import type { InsertChoice } from './InsertMediaPanel';
+import { VoiceRecorder } from './VoiceRecorder';
 import { ToolType } from '../../types';
 
 type ToolbarItemId = 'select' | 'pan' | 'pen' | 'marker' | 'eraser' | 'shape' | 'text' | 'media' | 'teaching' | 'color' | 'undo' | 'redo' | 'delete' | 'divider1' | 'divider2' | 'divider3' | 'divider4';
@@ -23,10 +25,11 @@ interface ToolbarItemDef {
 }
 
 /**
- * Boards (1280px+ wide and short) put the page controls, every tool and zoom on one row, sized in whiteboard.css to
- * fit together, so the strip never needs a More menu there. Keep in step with the one-bar rule in whiteboard.css.
+ * Set by ResponsiveLayoutManager. In the `row` arrangement (boards) whiteboard.css sizes every tool to fit one line, so
+ * the strip never needs a More menu there. `short` (a phone on its side, a 960x540 TV) uses smaller buttons.
  */
-const BOARD_ROW_QUERY = '(min-width: 1280px) and (max-height: 800px)';
+const currentLayout = () => document.documentElement.dataset.wbLayout;
+const SHORT_WIDTHS: Partial<Record<ToolbarItemId, number>> = { pen: 69, marker: 69, eraser: 69, teaching: 71 };
 
 const TOOLBAR_CONFIG: ToolbarItemDef[] = [
   { id: 'select', priority: 1, minWidth: 60 },
@@ -62,6 +65,7 @@ export const MainToolbar: React.FC = () => {
     setPdfImportModalOpen,
     engine,
     activateLastPen,
+    showToast,
   } = useWhiteboardStore();
 
   const [activePopover, setActivePopover] = useState<PopoverType>('none');
@@ -73,14 +77,11 @@ export const MainToolbar: React.FC = () => {
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [availableWidth, setAvailableWidth] = useState(window.innerWidth - 48);
-  const [boardRow, setBoardRow] = useState(() => window.matchMedia?.(BOARD_ROW_QUERY).matches ?? false);
-  useEffect(() => {
-    const query = window.matchMedia?.(BOARD_ROW_QUERY);
-    if (!query) return;
-    const update = () => setBoardRow(query.matches);
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
+  // Re-read when the screen or the chosen button size changes; both go through the store.
+  useWhiteboardStore((s) => s.responsiveState);
+  const layout = currentLayout();
+  const [isRecorderOpen, setIsRecorderOpen] = useState(false);
+  const [isPdfChoiceOpen, setIsPdfChoiceOpen] = useState(false);
 
   // Measure available width
   useEffect(() => {
@@ -111,8 +112,8 @@ export const MainToolbar: React.FC = () => {
 
   const handleSelectTool = (type: ToolType) => {
     setTool(type);
-    if (type === 'shape') setActivePopover('shape');
-    else if (type === 'text') setActivePopover('text');
+    // Tapping the same tool again opens or closes its options.
+    if (type === 'shape' || type === 'text') togglePopover(type);
     else setActivePopover('none');
   };
 
@@ -127,7 +128,7 @@ export const MainToolbar: React.FC = () => {
       );
       engine.addObject(imageObject);
     } catch {
-      alert('That image could not be opened. Try a PNG or JPEG.');
+      showToast('That picture could not be opened. Try a PNG or JPEG.');
     }
   };
 
@@ -142,7 +143,7 @@ export const MainToolbar: React.FC = () => {
       );
       engine.addObject(videoObject);
     } catch {
-      alert('That video could not be added.');
+      showToast('That video could not be added.');
     }
   };
 
@@ -155,11 +156,12 @@ export const MainToolbar: React.FC = () => {
     };
   };
 
-  const pickFile = (accept: string): Promise<File | null> =>
+  const pickFile = (accept: string, camera = false): Promise<File | null> =>
     new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = accept;
+      if (camera) input.setAttribute('capture', 'environment');
       input.style.display = 'none';
       document.body.appendChild(input);
 
@@ -182,7 +184,7 @@ export const MainToolbar: React.FC = () => {
       const { AudioLoader } = await import('../../media/audio/AudioLoader');
       engine.addObject(await AudioLoader.importAudio(file, placement().centre));
     } catch {
-      alert('That audio file could not be added.');
+      showToast('That sound could not be added.');
     }
   };
 
@@ -228,21 +230,21 @@ export const MainToolbar: React.FC = () => {
       const { centre, box } = placement();
       engine.addObject(await PdfLoader.importPdf(file, centre, box));
     } catch {
-      alert('That PDF could not be opened.');
+      showToast('That PDF could not be opened.');
     }
   };
 
-  const handleMediaInsert = async (type: 'youtube' | 'image' | 'video' | 'audio' | 'image-audio' | 'pdf' | 'webApp') => {
+  const handleMediaInsert = async (type: InsertChoice) => {
     setActivePopover('none');
     if (!engine) return;
     if (type === 'youtube') return setYouTubeDialogOpen(true);
     if (type === 'webApp') return setWebAppDialogOpen(true);
     if (type === 'image-audio') return void startImageAudioPair();
-    if (type === 'pdf') {
-      const asObject = confirm('Place the PDF on this page as a single object?\n\nOK = place on this page\nCancel = import each page as a whiteboard page');
-      if (!asObject) return setPdfImportModalOpen(true);
-      const file = await pickFile('application/pdf');
-      if (file) void insertPdfObject(file);
+    if (type === 'pdf') return setIsPdfChoiceOpen(true);
+    if (type === 'record') return setIsRecorderOpen(true);
+    if (type === 'camera') {
+      const photo = await pickFile('image/*', true);
+      if (photo) void insertImageFile(photo);
       return;
     }
     const accept = type === 'video' ? 'video/*' : type === 'audio' ? 'audio/*' : 'image/*';
@@ -257,7 +259,8 @@ export const MainToolbar: React.FC = () => {
 
   // Calculate visible items
   const visibleItems = useMemo(() => {
-    if (boardRow) return TOOLBAR_CONFIG;
+    if (layout === 'row') return TOOLBAR_CONFIG;
+    const short = layout === 'short';
     const compact = availableWidth < 450; let widthRemaining = availableWidth - (compact ? 64 : 80); // reserve 80px for "More" button & padding
     const visibleIds = new Set<ToolbarItemId>();
     
@@ -265,7 +268,8 @@ export const MainToolbar: React.FC = () => {
     const sortedConfig = [...TOOLBAR_CONFIG].sort((a, b) => a.priority - b.priority);
 
     for (const item of sortedConfig) {
-      const itemWidth = compact && !item.isDivider ? (['pen', 'marker', 'eraser'].includes(item.id) ? 70 : 52) : item.minWidth;
+      const split = ['pen', 'marker', 'eraser'].includes(item.id);
+      const itemWidth = item.isDivider ? item.minWidth : compact ? (split ? 70 : 52) : short ? SHORT_WIDTHS[item.id] ?? 47 : split ? 88 : item.minWidth + 2;
       if (widthRemaining >= itemWidth) {
         widthRemaining -= itemWidth;
         visibleIds.add(item.id);
@@ -273,7 +277,7 @@ export const MainToolbar: React.FC = () => {
     }
 
     return TOOLBAR_CONFIG.filter(item => visibleIds.has(item.id));
-  }, [availableWidth, boardRow]);
+  }, [availableWidth, layout]);
 
   const hasMoreItems = visibleItems.length < TOOLBAR_CONFIG.length;
 
@@ -284,11 +288,11 @@ export const MainToolbar: React.FC = () => {
       case 'pan':
         return <ToolButton key={id} icon={<Hand className="w-6 h-6" />} label="Pan" isActive={toolSettings.tool === 'pan'} onClick={() => handleSelectTool('pan')} />;
       case 'pen':
-        return <SplitToolButton key={id} icon={<Pen className="w-6 h-6" />} label="Pen" isActive={toolSettings.tool === 'pen'} isDropdownOpen={activePopover === 'pens'} onMainClick={() => { setActivePopover('none'); activateLastPen(); }} onDropdownClick={() => togglePopover('pens')} />;
+        return <SplitToolButton key={id} icon={<Pen className="w-6 h-6" />} label="Pen" isActive={toolSettings.tool === 'pen'} isDropdownOpen={activePopover === 'pens'} onMainClick={() => { if (toolSettings.tool === 'pen') return togglePopover('pens'); setActivePopover('none'); activateLastPen(); }} onDropdownClick={() => togglePopover('pens')} />;
       case 'marker':
-        return <SplitToolButton key={id} icon={<Highlighter className="w-6 h-6" />} label="Marker" isActive={toolSettings.tool === 'marker'} isDropdownOpen={activePopover === 'width'} onMainClick={() => { setActivePopover('none'); handleSelectTool('marker'); }} onDropdownClick={() => { setTool('marker'); togglePopover('width'); }} />;
+        return <SplitToolButton key={id} icon={<Highlighter className="w-6 h-6" />} label="Marker" isActive={toolSettings.tool === 'marker'} isDropdownOpen={activePopover === 'width'} onMainClick={() => { if (toolSettings.tool === 'marker') return togglePopover('width'); handleSelectTool('marker'); }} onDropdownClick={() => { setTool('marker'); togglePopover('width'); }} />;
       case 'eraser':
-        return <SplitToolButton key={id} icon={<Eraser className="w-6 h-6" />} label="Eraser" isActive={toolSettings.tool === 'eraser'} isDropdownOpen={activePopover === 'eraser'} onMainClick={() => { setActivePopover('none'); handleSelectTool('eraser'); }} onDropdownClick={() => { setTool('eraser'); togglePopover('eraser'); }} />;
+        return <SplitToolButton key={id} icon={<Eraser className="w-6 h-6" />} label="Eraser" isActive={toolSettings.tool === 'eraser'} isDropdownOpen={activePopover === 'eraser'} onMainClick={() => { if (toolSettings.tool === 'eraser') return togglePopover('eraser'); handleSelectTool('eraser'); }} onDropdownClick={() => { setTool('eraser'); togglePopover('eraser'); }} />;
       case 'shape':
         return <ToolButton key={id} icon={<Shapes className="w-6 h-6" />} label="Shapes" isActive={toolSettings.tool === 'shape' || activePopover === 'shape'} onClick={() => handleSelectTool('shape')} />;
       case 'text':
@@ -296,7 +300,7 @@ export const MainToolbar: React.FC = () => {
       case 'media':
         return <ToolButton key={id} icon={<ImageIcon className="w-6 h-6" />} label="Media" isActive={activePopover === 'media'} onClick={() => togglePopover('media')} />;
       case 'teaching':
-        return <ToolButton key={id} icon={<GraduationCap className="w-6 h-6" />} label="Teaching Tools" onClick={() => { setActivePopover('none'); setTeachingPanelOpen(true); }} />;
+        return <ToolButton key={id} icon={<GraduationCap className="w-6 h-6" />} label={layout === 'short' ? 'Teach' : 'Teaching Tools'} onClick={() => { setActivePopover('none'); setTeachingPanelOpen(true); }} />;
       case 'color':
         return (
           <button key={id} className="wb-colour-tool flex flex-col gap-1 items-center justify-center min-w-[var(--tool-size)] min-h-[var(--tool-size)] w-[var(--tool-size)] h-[var(--tool-size)] rounded-2xl transition-all hover:bg-slate-800 flex-shrink-0" onClick={() => togglePopover('color')} title="Colour Palette" aria-label="Colour Palette">
@@ -308,7 +312,7 @@ export const MainToolbar: React.FC = () => {
       case 'redo':
         return <ToolButton key={id} icon={<Redo2 className="w-6 h-6" />} label="Redo" onClick={redo} isDisabled={!history.canRedo} />;
       case 'delete':
-        return <ToolButton key={id} icon={<Trash2 className="w-6 h-6" />} label="Clear page" onClick={() => setClearDialogOpen(true)} variant="danger" />;
+        return <ToolButton key={id} icon={<Trash2 className="w-6 h-6" />} label="Clear" onClick={() => setClearDialogOpen(true)} variant="danger" />;
       case 'divider1': case 'divider2': case 'divider3': case 'divider4':
         return <Divider key={id} />;
       default:
@@ -356,6 +360,22 @@ export const MainToolbar: React.FC = () => {
           hiddenItemIds={TOOLBAR_CONFIG.filter(x => !visibleItems.includes(x) && !x.isDivider).map(x => x.id)}
         />
       </div>
+
+      {isRecorderOpen && <VoiceRecorder onClose={() => setIsRecorderOpen(false)} onAdd={async (file) => {
+        if (!engine) throw new Error('The board is not ready');
+        const { AudioLoader } = await import('../../media/audio/AudioLoader');
+        engine.addObject(await AudioLoader.importAudio(file, placement().centre));
+      }} />}
+
+      {isPdfChoiceOpen && (
+        <div className="wb-sheet-shade" onClick={(event) => { if (event.target === event.currentTarget) setIsPdfChoiceOpen(false); }}>
+          <div className="wb-sheet" role="dialog" aria-modal="true" aria-labelledby="pdf-choice-title">
+            <header><h2 id="pdf-choice-title">Add a PDF</h2><button type="button" aria-label="Close" onClick={() => setIsPdfChoiceOpen(false)}><X size={20} /></button></header>
+            <button type="button" className="wb-sheet-option" autoFocus onClick={async () => { setIsPdfChoiceOpen(false); const file = await pickFile('application/pdf'); if (file) void insertPdfObject(file); }}><span>Put it on this page<small>One PDF you can move, with buttons to turn its pages</small></span></button>
+            <button type="button" className="wb-sheet-option" onClick={() => { setIsPdfChoiceOpen(false); setPdfImportModalOpen(true); }}><span>Make a board page from each PDF page<small>Best for writing on a whole worksheet or book chapter</small></span></button>
+          </div>
+        </div>
+      )}
 
       {isImageAudioDialogOpen && pendingImageAudioImage && (
         <div

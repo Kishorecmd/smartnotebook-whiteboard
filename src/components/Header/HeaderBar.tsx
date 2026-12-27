@@ -9,7 +9,9 @@ import {
   Image as ImageIcon,
   Play,
   Smile,
-  MoreVertical,
+  Menu,
+  FileUp,
+  type LucideIcon,
   Sparkles,
   Cloud,
   CloudUpload,
@@ -24,6 +26,8 @@ import { useWhiteboardStore } from '../../store';
 import { FileImportService, FileService } from '../../services';
 import { visibleWorldBox } from '../../utils';
 import { Point } from '../../types';
+import { boardState, COPY_MESSAGE, saveBoard, saveBoardWhereItLives, useAccount } from '../../boards/account';
+import { LayoutMode, loadUiSize, ResponsiveLayoutManager, UI_SIZES, type UiSize } from '../../core/responsive';
 
 
 export const HeaderBar: React.FC = () => {
@@ -32,7 +36,6 @@ export const HeaderBar: React.FC = () => {
     isDirty,
     setDocumentTitle,
     newDocument,
-    saveCurrentDocument,
     loadDocumentFromObject,
     setExportModalOpen,
     setSavedDocsModalOpen,
@@ -44,7 +47,12 @@ export const HeaderBar: React.FC = () => {
     engine,
     childFriendlyMode,
     setChildFriendlyMode,
+    showToast,
+    responsiveState,
   } = useWhiteboardStore();
+  const { user, links } = useAccount();
+  const inAccount = boardState(doc, user, links) === 'account';
+  const [uiSize, setUiSizeState] = useState<UiSize>(loadUiSize);
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleInput, setTitleInput] = useState(doc.title);
@@ -59,13 +67,15 @@ export const HeaderBar: React.FC = () => {
   }, [isDirty]);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
         setIsMoreMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const handleKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsMoreMenuOpen(false); };
+    document.addEventListener('pointerdown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => { document.removeEventListener('pointerdown', handleClickOutside); document.removeEventListener('keydown', handleKey); };
   }, []);
 
   const handleSaveTitle = () => {
@@ -79,17 +89,48 @@ export const HeaderBar: React.FC = () => {
 
   const handleSave = async () => {
     setSaveStatus('saving');
-    await saveCurrentDocument();
-    setSaveStatus('saved');
+    try {
+      const { saved, problem } = await saveBoard();
+      setSaveStatus(useWhiteboardStore.getState().isDirty ? 'unsaved' : 'saved');
+      if (problem) showToast(`Saved on this device only. ${problem}`);
+      else if (saved === 'copy') showToast(COPY_MESSAGE, { label: 'My boards', run: () => setSavedDocsModalOpen(true) });
+      else if (saved === 'account') showToast('Saved in your account. You can open it on any device.');
+    } catch {
+      setSaveStatus('unsaved');
+      showToast('The board could not be saved. Check the free space on this device.');
+    }
   };
 
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-      setPresenterMode(true);
-    } else {
-      document.exitFullscreen().catch(() => {});
-      setPresenterMode(false);
+  const present = () => {
+    setIsMoreMenuOpen(false);
+    setPresenterMode(true);
+    // iPhones and some TV browsers have no full screen for web pages; presenting still works inside the window.
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+
+  /** Starting afresh never leaves the open lesson behind: it goes to My boards first. */
+  const startNewBoard = async () => {
+    setIsMoreMenuOpen(false);
+    const hasWork = isDirty && doc.pages.some((page) => page.objects.length > 0);
+    if (hasWork) {
+      try {
+        await saveBoardWhereItLives();
+      } catch {
+        showToast('Your open board could not be saved, so no new board was started.');
+        return;
+      }
+    }
+    newDocument();
+    if (hasWork) showToast(`"${doc.title}" is saved in My boards`);
+  };
+
+  const openBoardFile = async () => {
+    setIsMoreMenuOpen(false);
+    try {
+      loadDocumentFromObject(await FileService.importFromJHW());
+    } catch (error) {
+      // Closing the file picker is not a problem worth reporting.
+      if (error instanceof Error && !/cancel|no file/i.test(error.message)) showToast('That file could not be opened. Choose a .jhw board file.');
     }
   };
 
@@ -141,88 +182,65 @@ export const HeaderBar: React.FC = () => {
         </div>
       );
     }
-    if (saveStatus === 'unsaved') {
+    // Signed in, a board counts as saved once it is in the account, not just on this device.
+    if (saveStatus === 'unsaved' || (user && !inAccount)) {
       return (
-        <button type="button" aria-label="Save whiteboard locally" className="flex items-center gap-1.5 px-2 py-1 bg-amber-500/10 rounded-md text-xs text-amber-400 cursor-pointer hover:bg-amber-500/20" onClick={handleSave}>
+        <button type="button" aria-label={user ? 'Save to my account' : 'Save whiteboard locally'} className="flex items-center gap-1.5 px-2 py-1 bg-amber-500/10 rounded-md text-xs text-amber-400 cursor-pointer hover:bg-amber-500/20" onClick={handleSave}>
           <CloudUpload className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Save changes</span>
+          <span className="hidden sm:inline">{user ? 'Save to my account' : 'Save to My boards'}</span>
+          <span className="sm:hidden">Save</span>
         </button>
       );
     }
     return (
       <div className="flex items-center gap-1.5 px-2 py-1 bg-emerald-500/10 rounded-md text-xs text-emerald-400">
         <Cloud className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Saved</span>
+        <span className="hidden sm:inline">{user ? 'Saved in my account' : 'Saved'}</span>
       </div>
     );
   };
 
-  // Build the actions dropdown menu
-  const MoreMenu = () => (
-    <div className="absolute top-full right-2 mt-2 w-56 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl py-2 flex flex-col z-50 overflow-hidden">
-      <button onClick={() => { setIsMoreMenuOpen(false); setExportModalOpen(true); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <Download className="w-4 h-4 text-primary-400" /> Export Options
-      </button>
-      
-      <button onClick={async () => {
-        setIsMoreMenuOpen(false);
-        try {
-          const doc = await FileService.importFromJHW();
-          loadDocumentFromObject(doc);
-        } catch {}
-      }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <FolderOpen className="w-4 h-4 text-purple-400" /> Load .JHW
-      </button>
+  const item = (Icon: LucideIcon, label: string, run: () => void, note?: string) => (
+    <button type="button" role="menuitem" onClick={() => { setIsMoreMenuOpen(false); run(); }}><Icon />{label}{note && <small>{note}</small>}</button>
+  );
+  const setUiSize = (size: UiSize) => { ResponsiveLayoutManager.getInstance().setUiSize(size); setUiSizeState(size); };
 
-      <button onClick={() => { setIsMoreMenuOpen(false); newDocument(); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <FilePlus className="w-4 h-4 text-primary-400" /> New Whiteboard
-      </button>
-      
-      <button onClick={() => { setIsMoreMenuOpen(false); setSavedDocsModalOpen(true); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <FolderOpen className="w-4 h-4 text-amber-400" /> Saved Boards
-      </button>
-
-      <button onClick={() => { setIsMoreMenuOpen(false); toggleFullscreen(); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <Play className="w-4 h-4 text-emerald-400" /> Present
-      </button>
-
-      <div className="h-px bg-slate-700/50 my-1 lg:hidden" />
-
-      <label className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left cursor-pointer">
-        <ImageIcon className="w-4 h-4 text-pink-400" /> Import Image/PDF
-        <input type="file" accept="image/*,application/pdf" multiple onChange={handleImportFile} className="hidden" />
-      </label>
-
-      <button onClick={() => { setIsMoreMenuOpen(false); setChildFriendlyMode(!childFriendlyMode); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <Smile className="w-4 h-4 text-yellow-400" /> Kids Mode {childFriendlyMode ? '(On)' : '(Off)'}
-      </button>
-
-      <button onClick={() => { setIsMoreMenuOpen(false); setVersionHistoryModalOpen(true); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <History className="w-4 h-4 text-cyan-400" /> Version History
-      </button>
-
-      <button onClick={() => { setIsMoreMenuOpen(false); openLibrary(); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <LibraryBig className="w-4 h-4 text-violet-400" /> Lesson Library
-      </button>
-
-      <button onClick={() => { setIsMoreMenuOpen(false); window.dispatchEvent(new Event('jhw-open-assessments')); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <ClipboardCheck className="w-4 h-4 text-sky-400" /> Polls & Quizzes
-      </button>
-
-      <button onClick={() => { setIsMoreMenuOpen(false); window.dispatchEvent(new Event('jhw-open-input-settings')); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <Settings2 className="w-4 h-4 text-emerald-400" /> Input & Gestures
-      </button>
-
-      <div className="h-px bg-slate-700/50 my-1" />
-
-      <button onClick={() => { setIsMoreMenuOpen(false); setKeyboardShortcutsOpen(true); }} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700/50 hover:text-white transition-colors w-full text-left">
-        <HelpCircle className="w-4 h-4 text-slate-400" /> Help & Shortcuts
-      </button>
+  const moreMenu = (
+    <div className="wb-menu" role="menu" aria-label="Board options">
+      <section>
+        <h3>Board</h3>
+        {item(FilePlus, 'New board', () => void startNewBoard())}
+        {item(FolderOpen, 'My boards', () => setSavedDocsModalOpen(true))}
+        {item(LibraryBig, 'Lesson templates', () => openLibrary())}
+        {item(History, 'Earlier versions', () => setVersionHistoryModalOpen(true))}
+        {item(LayoutDashboard, 'Classroom screen', () => window.dispatchEvent(new Event('jhw-open-classroom')))}
+      </section>
+      <section>
+        <h3>Add and share</h3>
+        <label className="wb-menu-item"><ImageIcon />Add pictures or a PDF
+          <input type="file" accept="image/*,application/pdf" multiple onChange={handleImportFile} className="hidden" />
+        </label>
+        {item(ClipboardCheck, 'Polls and quizzes', () => window.dispatchEvent(new Event('jhw-open-assessments')))}
+        {item(Download, 'Save as PDF, picture or file', () => setExportModalOpen(true))}
+        {item(FileUp, 'Open a board file (.jhw)', () => void openBoardFile())}
+      </section>
+      <section>
+        <h3>This screen</h3>
+        {item(Smile, 'Kids mode', () => setChildFriendlyMode(!childFriendlyMode), childFriendlyMode ? 'On' : 'Off')}
+        {item(Settings2, 'Pen, touch and palm', () => window.dispatchEvent(new Event('jhw-open-input-settings')))}
+        {item(HelpCircle, 'Help and shortcuts', () => setKeyboardShortcutsOpen(true))}
+        {responsiveState.mode !== LayoutMode.MOBILE && <>
+          <h3 id="wb-size-label">Button size</h3>
+          <div className="wb-size-choice" role="group" aria-labelledby="wb-size-label">
+            {UI_SIZES.map(({ id, label }) => <button key={id} type="button" aria-label={label} aria-pressed={uiSize === id} onClick={() => setUiSize(id)}>{id === 'auto' ? 'Auto' : id === 'xlarge' ? 'Largest' : label}</button>)}
+          </div>
+        </>}
+      </section>
     </div>
   );
 
   return (
-    <header className="wb-header wb-ui">
+    <header className={`wb-header wb-ui${isMoreMenuOpen ? ' is-menu-open' : ''}`}>
       <button className="wb-brand" aria-label="Open classroom screen" title="Back to your classroom screens" onClick={() => window.dispatchEvent(new Event('jhw-open-classroom'))}>
         <span className="wb-brand-mark"><Sparkles size={21} /></span>
         <span className="wb-brand-name">Smartnotebook<small>THE WHITEBOARD</small></span>
@@ -236,12 +254,13 @@ export const HeaderBar: React.FC = () => {
       </div>
       <div className="wb-header-actions">
         <button className="wb-header-button wb-classroom-link" onClick={() => window.dispatchEvent(new Event('jhw-open-classroom'))}><LayoutDashboard size={16} /><span>Classroom</span></button>
+        <a className="wb-header-button" href="/?experience=admissions" target="_blank" rel="noopener noreferrer" title="Open the interactive school admissions presentation">Admissions ↗</a>
         <button className="wb-header-button wb-boards-link" onClick={() => setSavedDocsModalOpen(true)}><FolderOpen size={16} /><span>My boards</span></button>
-        <button className="wb-header-button wb-export-link" onClick={() => setExportModalOpen(true)}><Download size={16} /><span>Export</span></button>
-        <button className="wb-present-button" aria-label="Present" onClick={toggleFullscreen}><Play size={15} /><span>Present</span></button>
+        <button className="wb-header-button wb-export-link" onClick={() => setExportModalOpen(true)}><Download size={16} /><span>Share</span></button>
+        <button className="wb-present-button" aria-label="Present" onClick={present}><Play size={15} /><span>Present</span></button>
         <div className="relative" ref={moreMenuRef}>
-          <button className="wb-more-button" aria-label="Open more actions" title="Board options" aria-expanded={isMoreMenuOpen} onClick={() => setIsMoreMenuOpen(!isMoreMenuOpen)}><MoreVertical size={20} /></button>
-          {isMoreMenuOpen && <MoreMenu />}
+          <button className="wb-more-button" aria-label="Open more actions" title="Board options" aria-expanded={isMoreMenuOpen} onClick={() => setIsMoreMenuOpen(!isMoreMenuOpen)}><Menu size={22} /></button>
+          {isMoreMenuOpen && moreMenu}
         </div>
       </div>
     </header>

@@ -29,8 +29,11 @@ import { useWhiteboardStore } from './store';
 import { StorageService } from './services';
 import { ResponsiveLayoutManager } from './core/responsive';
 import { lmsModeFromLocation } from './lms/bridge';
+import { startRemoteNavigation } from './input/remoteNavigation';
+import { accountMessage, loadAccount, saveBoardWhereItLives, takeSignInResult } from './boards/account';
 
 const LmsWhiteboard = lazy(() => import('./lms/LmsWhiteboard'));
+const Admissions = lazy(() => import('./admissions/Admissions'));
 
 const WhiteboardApp: React.FC = () => {
   const [classroomMode, setClassroomMode] = useState(() => {
@@ -45,7 +48,7 @@ const WhiteboardApp: React.FC = () => {
   useEffect(() => {
     const openClassroom = async () => {
       try {
-        await useWhiteboardStore.getState().saveCurrentDocument();
+        await saveBoardWhereItLives();
         await StorageService.saveAutosave(useWhiteboardStore.getState().document);
         switchWorkspace(true);
       } catch {
@@ -89,7 +92,14 @@ const WhiteboardApp: React.FC = () => {
       }
     };
 
-    loadSession();
+    const signIn = takeSignInResult();
+    if (signIn) switchWorkspace(false);
+    // After the open board is back on screen: a sign-in that ended may have to take it off again.
+    void loadSession().then(() => loadAccount(signIn === 'connected')).then(() => {
+      if (!signIn) return;
+      useWhiteboardStore.getState().setSavedDocsModalOpen(true);
+      showToast(accountMessage(signIn));
+    });
   }, [setDocument, showToast]);
 
   // Protect against accidental tab closure with unsaved changes
@@ -117,6 +127,15 @@ const WhiteboardApp: React.FC = () => {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, [setPresenterMode]);
 
+  // Arrow keys or a TV remote move between the board's buttons.
+  useEffect(() => {
+    if (classroomMode) return;
+    return startRemoteNavigation(() => {
+      const state = useWhiteboardStore.getState();
+      return state.isPresenterMode || !!state.editingText || (state.selectedIds.length > 0 && document.activeElement?.closest('button, a') === null);
+    });
+  }, [classroomMode]);
+
   if (classroomMode) return <ClassroomWorkspace onWhiteboard={() => switchWorkspace(false)} />;
 
   return (
@@ -132,9 +151,7 @@ const WhiteboardApp: React.FC = () => {
         {!isPresenterMode ? (
           <>
             {childFriendlyMode ? (
-              <div className="absolute top-1/2 left-4 -translate-y-1/2 z-40">
-                <ChildFriendlyToolbar />
-              </div>
+              <ChildFriendlyToolbar />
             ) : (
               <BottomDock />
             )}
@@ -146,6 +163,7 @@ const WhiteboardApp: React.FC = () => {
         )}
 
         {/* Modals & Dialogs */}
+        <div className="wb-ui wb-modals">
         <ExportModal />
         <SavedDocumentsModal />
         <VersionHistoryModal />
@@ -158,6 +176,7 @@ const WhiteboardApp: React.FC = () => {
         <PdfImportModal />
         <InputSettingsModal />
         <AssessmentModal />
+        </div>
         <TeachingToolsPanel />
         <TeachingToolsOverlay />
         <GlobalToast />
@@ -174,6 +193,7 @@ if (lmsMode) StorageService.isolateSession('lms');
 
 export const App: React.FC = () => {
   if (lmsMode) return <Suspense fallback={null}><LmsWhiteboard mode={lmsMode} /></Suspense>;
+  if (new URLSearchParams(window.location.search).get('experience') === 'admissions') return <Suspense fallback={<p style={{padding:40,color:'#244e40'}}>Opening your Jaihind journey…</p>}><Admissions /></Suspense>;
   const joinCode = new URLSearchParams(window.location.search).get('join')?.trim().toUpperCase();
   return joinCode ? <StudentResponseView code={joinCode} /> : <WhiteboardApp />;
 };

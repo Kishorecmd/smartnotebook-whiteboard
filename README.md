@@ -12,6 +12,22 @@ The home also has today's learning objectives as a checklist the teacher ticks d
 
 Open **Classroom → Connect classroom**, sign in with the existing **class teacher ERP account**, then choose the assigned class and section and select **Open my classroom**. **Take attendance** on the attendance card then marks today's register directly in the ERP; saving sends the school's absence alert to families of students newly marked absent. No administrator login is needed. Antigravity's class teacher assignments are checked on the server before reading classroom data. See [docs/CLASSROOM_API.md](docs/CLASSROOM_API.md) for verified routes and missing ERP capabilities. Both ERP and weather require the Node server. Tests use sample records; live ERP sign-in still needs a real class teacher browser check. Preview figures are never live attendance.
 
+## Screens, tools and touch
+
+The whiteboard sizes its buttons for the screen: normal on phones and tablets, larger on 1080p and 4K boards and TVs. A teacher can change this under **Menu → Button size** (kept on that device). Only the controls are scaled, never the drawing. `src/core/responsive/uiScale.ts` picks the scale and one of four arrangements (`row`, `slim`, `short`, `roomy`), which `src/whiteboard.css` reads from `data-wb-layout` on `<html>`.
+
+- **Neat shapes**: draw a line, circle, box or triangle and hold the pen still before lifting it. Turn it off in the pen options; it is always off in Kids mode.
+- **Pages** shows a picture of each page. Deleting a page offers **Undo** for eight seconds, and a new page keeps the current paper. **New board** first saves the open board to My boards.
+- **Media** also has **Record your voice** (up to three minutes) and, on phones and tablets, **Take a photo**.
+- **Arrow keys or a TV remote** move between buttons and OK presses them. While presenting they turn the pages.
+- Exports include everything on the page, even work beyond the first 1920×1080 area.
+
+Tailwind 4 needs a browser from about 2023 (Chrome 111, Safari 16.4). Older TV browsers see a message asking for an update or a connected computer.
+
+## Boards on every device
+
+With `MY_BOARDS_ENABLED=1` and the LMS link set, a teacher can sign in from **My boards** with their school account. **Save** then keeps the board on this device and in the account, and it opens on any other device. Nothing is uploaded without a Save or **Add to my account**. If two devices changed the same board, both versions are kept. Signing out of a shared screen removes that teacher's saved boards from it. Browser code is in `src/boards/account.ts`, server routes in `server/boards.mjs`, and the design in `docs/BOARD_SYNC_PLAN.md`.
+
 ## Jaihind LMS lesson whiteboards
 
 Jaihind LMS (lms.jaihind.school) embeds Smartnotebook to build and show lesson content. `/?lms=edit` is the full editor with **Save to LMS**, **My boards** (use a board already saved on this device) and **Library**; `/?lms=view` is a read-only student viewer with page navigation, pointer, pen, marker, eraser and **Reset**. The LMS checks ERP sign-in and course access on its server, then hands the board to the iframe through `postMessage` (contract in `src/lms/bridge.ts`); Smartnotebook holds no LMS credentials and ignores messages from other origins (`VITE_LMS_ORIGINS`). An LMS board autosaves to its own slot and never creates or prunes this device's recovery checkpoints, so a teacher's own boards are untouched. Saved media, boards and the library stay shared.

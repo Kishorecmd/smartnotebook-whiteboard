@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
+import { Camera, Mic } from 'lucide-react';
+import { canRecordVoice } from './VoiceRecorder';
 import { MediaRegistry } from '../../media/MediaRegistry';
 import { MediaKind } from '../../media/MediaTypes';
+
+/** Everything the panel can add: the stored kinds, plus making a new picture or sound on this device. */
+export type InsertChoice = MediaKind | 'camera' | 'record';
+
+/** Phones and tablets open their camera; a computer or TV would only show the same file picker as Image. */
+const hasCameraPicker = () => /android|iphone|ipad/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
 
 const LAST_KIND_KEY = 'jhw_last_media_kind';
 
 interface InsertMediaPanelProps {
-  onInsert: (kind: MediaKind) => void;
+  onInsert: (kind: InsertChoice) => void;
 }
 
 /**
@@ -67,9 +75,12 @@ export const InsertMediaPanel: React.FC<InsertMediaPanelProps> = ({ onInsert }) 
 
   return (
     <div className="w-[min(94vw,470px)] rounded-3xl border border-slate-700/60 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl">
-      <div className="mb-2 px-1 text-center text-[11px] font-bold uppercase tracking-widest text-slate-400">
-        Insert Media
-      </div>
+      {(hasCameraPicker() || canRecordVoice()) && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {hasCameraPicker() && <button type="button" onClick={() => onInsert('camera')} className="flex min-h-[64px] flex-1 basis-[150px] items-center gap-3 rounded-2xl bg-slate-800/70 px-3 py-3 text-left"><Camera size={26} /><span><strong className="block text-sm">Take a photo</strong><span className="text-[12px] opacity-80">A book, a worksheet, real objects</span></span></button>}
+          {canRecordVoice() && <button type="button" onClick={() => onInsert('record')} className="flex min-h-[64px] flex-1 basis-[150px] items-center gap-3 rounded-2xl bg-slate-800/70 px-3 py-3 text-left"><Mic size={26} /><span><strong className="block text-sm">Record your voice</strong><span className="text-[12px] opacity-80">A word, sound or instruction</span></span></button>}
+        </div>
+      )}
 
       {lastKind && (
         <>
@@ -83,7 +94,7 @@ export const InsertMediaPanel: React.FC<InsertMediaPanelProps> = ({ onInsert }) 
       )}
 
       <div className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-        Local
+        From this device
       </div>
       <div className="mb-3 flex flex-wrap gap-2">
         {local.map((d) => (

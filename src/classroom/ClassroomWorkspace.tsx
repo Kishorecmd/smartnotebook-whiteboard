@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Type, Timer, Clock3, Shuffle, Users, VolumeX, TrafficCone, Dices, Trophy, Image, Plus, X, GripHorizontal, Copy, MonitorSmartphone, Lock, LayoutTemplate, Download, Upload, Check, Sparkles, ArrowUpRight, Undo2 } from 'lucide-react';
-import { backgrounds, initialWorkspace, labels, makeScreen, makeWidget, parseWorkspace, restoreWidget, STORAGE_KEY, widgetKinds, type ClassroomWidget, type ClassroomWorkspace as Workspace, type WidgetKind } from './model';
+import { backgrounds, initialWorkspace, labels, fitScreen, makeScreen, type ScreenTemplate, makeWidget, parseWorkspace, restoreWidget, STORAGE_KEY, widgetKinds, type ClassroomWidget, type ClassroomWorkspace as Workspace, type WidgetKind } from './model';
+import { useStudio } from '../home/studioModel';
 import { WidgetContent } from './Widgets';
 import './classroom.css';
 import { AudioLines, Settings, LoaderPinwheel, Eraser, Shapes, Ruler, Triangle, DraftingCompass, StickyNote, PenTool } from 'lucide-react';
@@ -41,6 +42,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
   const [home, setHome] = useState(true);
   const [connection, setConnection] = useState(false);
   const [preview, setPreview] = useState<{mapping:Mapping;snapshot:Snapshot|null;weather:Weather|null}|null>(null);
+  const studio = useStudio();
   const [panel, setPanel] = useState<'none' | 'backgrounds' | 'templates' | 'screens'>('none');
   // Student Mode hides attendance, student lists and teacher controls. It is
   // remembered on the device so reloading the page does not leave it.
@@ -141,9 +143,9 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
     setHome(false); const widget = makeWidget(kind, screen.widgets.length);
     editScreen({ widgets: [...screen.widgets, widget] }); setSelected(widget.id); setPanel('none');
   };
-  const addScreen = (template: 'welcome' | 'focus' | 'teams' | 'blank') => {
+  const addScreen = (template: ScreenTemplate) => {
     if (workspace.screens.length >= 50) { setNotice('You have 50 screens. Download a backup before starting a new workspace.'); return; }
-    setHome(false); const next = makeScreen(template);
+    setHome(false); const next = fitScreen(makeScreen(template), size.width);
     setWorkspace(w => ({ ...w, activeId: next.id, screens: [...w.screens, next] })); setPanel('none'); setSelected(null);
   };
   const duplicate = (widget: ClassroomWidget) => {
@@ -179,7 +181,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
     } catch { setNotice('That file could not be imported. Choose a Smartnotebook screens backup, up to 5 MB and 50 total screens.'); }
     if (upload.current) upload.current.value = '';
   };
-  return <div className={`cs-workspace cs-bg-${screen.background} ${presenting ? 'cs-presenting' : ''}`}>
+  return <div className={`cs-workspace cs-bg-${screen.background} ${presenting ? 'cs-presenting' : ''} ${home ? `sc-studio theme-${studio.theme}` : ''}`}>
     <div className="cs-landscape" aria-hidden="true"><div className="cs-sun" /><div className="cs-hill cs-hill-back" /><div className="cs-hill cs-hill-front" /></div>
     <header className="cs-header sc-header" inert={panel !== 'none'}>
       <div className="cs-school-brand"><img src="/jaihind-school-logo.webp" alt="Jaihind International School logo"/><div><b>Jaihind International School</b><small>SMART CLASSROOM</small></div></div>
@@ -194,7 +196,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
     </header>
     {!presenting && <NavRail active={home ? 'home' : 'screens'} attendanceReady={attendanceReady} signedIn={!!live.session} onNavigate={navigate} onSignIn={() => setConnection(true)} />}
     <LiveClassContext.Provider value={{mapping,snapshot,presenting}}>
-    {home && <HomeScreen now={now} mapping={mapping} snapshot={snapshot} studentMode={presenting} data={live} preview={!!preview} onPreview={(...args)=>void showPreview(...args)} onStartLesson={onWhiteboard} onConnection={()=>setConnection(true)} onTakeAttendance={()=>setTaking(true)}/>}
+    {home && <HomeScreen now={now} mapping={mapping} snapshot={snapshot} studentMode={presenting} studio={studio} data={live} preview={!!preview} onPreview={(...args)=>void showPreview(...args)} onStartLesson={onWhiteboard} onConnection={()=>setConnection(true)} onTakeAttendance={()=>setTaking(true)}/>}
     {!home && !presenting && <div className="sc-screens-bar"><button className="cs-screen-switch" onClick={() => setPanel(panel === 'screens' ? 'none' : 'screens')}><span className="cs-screen-number">{workspace.screens.findIndex(s => s.id === screen.id) + 1}</span><span>{screen.title || 'Untitled screen'}</span><small>{workspace.screens.length} {workspace.screens.length === 1 ? 'screen' : 'screens'}</small></button><div className="sc-screens-actions"><button className="cs-template-link" onClick={() => setPanel(panel === 'backgrounds' ? 'none' : 'backgrounds')}><Image size={16} />Background</button><button className="cs-template-link" onClick={() => setPanel(panel === 'templates' ? 'none' : 'templates')}><LayoutTemplate size={16} />Templates<ArrowUpRight size={14} /></button></div></div>}
     <main className={`cs-stage ${home ? 'cs-widget-stage-hidden' : ''}`} ref={stage} aria-label="Classroom screen" inert={panel !== 'none'}>
       {screen.widgets.length === 0 && <div className="cs-empty"><Sparkles size={40} strokeWidth={1} /><h1>A little space.<br />A world of possibilities.</h1><p>Add a widget below, or start with a ready-made screen.</p><button className="cs-primary" onClick={() => setPanel('templates')}><LayoutTemplate size={17} />Explore templates</button></div>}
@@ -223,7 +225,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
     {panel !== 'none' && <div className="cs-panel-shade" onClick={() => setPanel('none')}><section ref={dialog} className="cs-panel" role="dialog" aria-modal="true" aria-label={panel === 'backgrounds' ? 'Choose a background' : panel === 'templates' ? 'Classroom templates' : 'Your screens'} onClick={e => e.stopPropagation()}>
       <header><div><span className="cs-eyebrow">MAKE IT YOURS</span><h2>{panel === 'backgrounds' ? 'Set the mood.' : panel === 'templates' ? 'A little inspiration.' : 'Your classroom screens.'}</h2></div><button className="cs-icon-button" aria-label="Close classroom panel" onClick={() => setPanel('none')}><X size={20} /></button></header>
       {panel === 'backgrounds' && <div className="cs-background-grid">{backgrounds.map(bg => <button key={bg} aria-pressed={screen.background === bg} onClick={() => { editScreen({ background: bg }); setPanel('none'); }}><span className={`cs-background-sample cs-bg-${bg}`} /><b>{backgroundNames[bg]}</b>{screen.background === bg && <Check size={16} />}</button>)}</div>}
-      {panel === 'templates' && <><p>Start a new screen with a few classroom essentials.</p><div className="cs-template-grid">{([['welcome', 'Morning welcome', 'A gentle start to a bright day.', '✦'], ['focus', 'Quiet focus', 'Space to think. Time to discover.', '◉'], ['teams', 'Team challenge', 'A shared challenge, a little friendly fun.', '☀'], ['blank', 'Blank canvas', 'Your lesson, your way.', '+']] as const).map(([id, name, desc, symbol]) => <button key={id} onClick={() => addScreen(id)} className={`cs-template-card cs-template-${id}`}><span>{symbol}</span><h3>{name}</h3><p>{desc}</p><small>Create screen <ArrowUpRight size={14} /></small></button>)}</div></>}
+      {panel === 'templates' && <><p>Start a new screen with a few classroom essentials.</p><div className="cs-template-grid">{([['welcome', 'Morning welcome', 'A gentle start to a bright day.', '✦'], ['circle', 'Morning circle', 'Greet a partner and read the clock.', '☀'], ['sounds', 'Phonics: spin a sound', 'Spin, say the sound, name a word.', 'Aa'], ['ten', 'Maths: make ten', 'Roll the die and find how many more.', '10'], ['teams', 'Team challenge', 'Act it out while the other team guesses.', '★'], ['focus', 'Quiet focus', 'Space to think. Time to discover.', '◉'], ['exit', 'Exit ticket', 'Draw, write and share before we go.', '✓'], ['blank', 'Blank canvas', 'Your lesson, your way.', '+']] as const).map(([id, name, desc, symbol]) => <button key={id} onClick={() => addScreen(id)} className={`cs-template-card cs-template-${id}`}><span>{symbol}</span><h3>{name}</h3><p>{desc}</p><small>Create screen <ArrowUpRight size={14} /></small></button>)}</div></>}
       {panel === 'screens' && <><div className="cs-screen-list">{workspace.screens.map((s, i) => <button key={s.id} aria-current={s.id === screen.id ? 'page' : undefined} onClick={() => { setHome(false); setWorkspace(w => ({ ...w, activeId: s.id })); setPanel('none'); setSelected(null); }}><span className={`cs-screen-thumb cs-bg-${s.background}`}>{i + 1}</span><span><b>{s.title || 'Untitled screen'}</b><small>{s.widgets.length} widgets</small></span>{s.id === screen.id && <Check size={18} />}</button>)}</div><div className="cs-screen-actions"><button className="cs-primary" onClick={() => addScreen('blank')}><Plus size={16} />New screen</button><button className="cs-subtle" onClick={exportScreens}><Download size={16} />Download backup</button><button className="cs-subtle" onClick={() => upload.current?.click()}><Upload size={16} />Import screens</button></div><p className="cs-storage-note">Saved in this browser. Download a backup to move your screens to another device.</p></>}
     </section></div>}
     {connection && !presenting && <ConnectionDialog data={live} close={()=>setConnection(false)}/>}

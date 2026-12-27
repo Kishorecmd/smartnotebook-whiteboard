@@ -137,16 +137,18 @@ export class MediaManager {
 
     // Caller metadata first, then the fields this method owns, so id and byteSize
     // always reflect what was actually stored.
+    const index = this.readIndex();
     const record: MediaAssetRecord = {
       kind,
       mimeType: file.type || meta.mimeType || 'application/octet-stream',
-      createdAt: Date.now(),
+      // Opening a board brings its pictures along again; one already here keeps its date.
+      createdAt: index[id]?.createdAt ?? Date.now(),
       ...meta,
+      fileName: meta.fileName ?? index[id]?.fileName,
       id,
       byteSize: file.size,
     };
 
-    const index = this.readIndex();
     index[id] = record;
     this.writeIndex(index);
     const hidden = this.readHiddenIds();

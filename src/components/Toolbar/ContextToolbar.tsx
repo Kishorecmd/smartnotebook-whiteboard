@@ -1,8 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { ColorPalette } from './ColorPalette';
-import { InsertMediaPanel } from './InsertMediaPanel';
-import { MediaKind } from '../../media/MediaTypes';
+import { InsertMediaPanel, type InsertChoice } from './InsertMediaPanel';
 import { StrokeWidthPicker } from './StrokeWidthPicker';
 import { ShapePicker } from './ShapePicker';
 import { TextPicker } from './TextPicker';
@@ -12,10 +11,14 @@ import { useWhiteboardStore } from '../../store';
 
 export type PopoverType = 'none' | 'color' | 'width' | 'shape' | 'text' | 'media' | 'pens' | 'eraser';
 
+const TITLES: Record<Exclude<PopoverType, 'none'>, string> = {
+  color: 'Colour', width: 'Marker', shape: 'Shapes', text: 'Text', media: 'Add to the board', pens: 'Pens', eraser: 'Eraser',
+};
+
 interface ContextToolbarProps {
   activePopover: PopoverType;
   onClose: () => void;
-  onMediaInsert: (kind: MediaKind) => void;
+  onMediaInsert: (kind: InsertChoice) => void;
 }
 
 export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, onClose, onMediaInsert }) => {
@@ -27,15 +30,12 @@ export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, o
     <div 
       className="context-toolbar-popover scrollbar-none fixed left-1/2 z-40 animate-fade-in pointer-events-auto"
     >
-      <button
-        type="button"
-        onClick={onClose}
-        className="context-toolbar-close"
-        aria-label="Close tool options"
-        title="Close tool options"
-      >
-        <X className="h-5 w-5" />
-      </button>
+      <div className="wb-pop-head">
+        <span>{TITLES[activePopover]}</span>
+        <button type="button" onClick={onClose} className="context-toolbar-close" aria-label="Close tool options" title="Close tool options">
+          <X className="h-5 w-5" />
+        </button>
+      </div>
       {activePopover === 'color' && (
         <ColorPalette
           selectedColor={toolSettings.color}

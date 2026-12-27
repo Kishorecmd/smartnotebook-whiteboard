@@ -1,4 +1,5 @@
 import type { PreferencesSlice, SliceCreator } from '../types';
+import { loadHoldForShape } from './toolSlice';
 
 const RECENT_COLORS_KEY = 'jhw_recent_colors';
 const FAVORITE_COLORS_KEY = 'jhw_favorite_colors';
@@ -26,7 +27,7 @@ const writeList = (key: string, value: string[]) => {
   }
 };
 
-export const createPreferencesSlice: SliceCreator<PreferencesSlice> = (set) => ({
+export const createPreferencesSlice: SliceCreator<PreferencesSlice> = (set, get) => ({
   coloringMode: false,
   childFriendlyMode: false,
   recentColors: readList(RECENT_COLORS_KEY),
@@ -35,7 +36,11 @@ export const createPreferencesSlice: SliceCreator<PreferencesSlice> = (set) => (
   recentTools: readList(RECENT_TOOLS_KEY),
 
   setColoringMode: (enabled) => set({ coloringMode: enabled }),
-  setChildFriendlyMode: (enabled) => set({ childFriendlyMode: enabled }),
+  setChildFriendlyMode: (enabled) => {
+    set({ childFriendlyMode: enabled });
+    // Small children pause while drawing; their circle should stay their own.
+    get().updateToolSettings({ holdForShape: enabled ? false : loadHoldForShape() });
+  },
 
   addRecentColor: (color) => {
     set((state) => {

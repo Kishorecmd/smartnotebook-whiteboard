@@ -26,7 +26,8 @@ export const createPdfSlice: SliceCreator<PdfSlice> = (set, get) => ({
     const importedPages = pendingPdfImages.map((img, index) => {
       const newPage = createPageObject(insertAt + index, '#ffffff', 'plain');
 
-      // Move image to center of a reasonable viewport, say (0, 0)
+      // Centred on (0, 0), so part of it is always off a full-size view and showPage()
+      // fits the slide to whichever screen opens it, not the one it was imported on.
       const centeredImg: ImageObject = {
         ...img,
         x: -img.width / 2,
@@ -61,6 +62,7 @@ export const createPdfSlice: SliceCreator<PdfSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects(updatedDoc.pages[newActiveIndex].objects, false);
       engine.setBackground(updatedDoc.pages[newActiveIndex].background, updatedDoc.pages[newActiveIndex].backgroundType);
+      engine.showPage(updatedDoc.pages[newActiveIndex]);
       engine.getCommandManager().clear();
     }
 

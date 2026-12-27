@@ -21,9 +21,10 @@ export function lmsConfig(env = process.env) {
 
 /**
  * The LMS user in a hand-off assertion, or an error code. `seen` remembers
- * nonces until they expire, so an assertion works once.
+ * nonces until they expire, so an assertion works once. `purpose` keeps the two
+ * hand-offs apart: 'boards' for a teacher's own boards, none for LMS lessons.
  */
-export function verifyLmsAssertion(token, { secret, now, seen }) {
+export function verifyLmsAssertion(token, { secret, now, seen, purpose }) {
   if (typeof token !== 'string' || token.length > 4096) return { error: 'LMS_LINK_INVALID' };
   const [body, signature] = token.split('.');
   if (!body || !signature) return { error: 'LMS_LINK_INVALID' };
@@ -37,6 +38,7 @@ export function verifyLmsAssertion(token, { secret, now, seen }) {
   if (!Number.isInteger(assertion.iat) || !Number.isInteger(assertion.exp) || assertion.exp < seconds || assertion.iat > seconds + 30 || assertion.exp - assertion.iat > 180) return { error: 'LMS_LINK_EXPIRED' };
   if (typeof assertion.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(assertion.nonce)) return { error: 'LMS_LINK_INVALID' };
   if (seen.has(assertion.nonce)) return { error: 'LMS_LINK_EXPIRED' };
+  if (assertion.purpose !== purpose) return { error: 'LMS_LINK_INVALID' };
   const user = assertion.user;
   if (!Number.isInteger(user?.id) || !Number.isInteger(user.user_id) || user.user_id < 1 || typeof user.role !== 'string' || typeof user.name !== 'string') return { error: 'LMS_LINK_INVALID' };
   seen.set(assertion.nonce, assertion.exp * 1000);

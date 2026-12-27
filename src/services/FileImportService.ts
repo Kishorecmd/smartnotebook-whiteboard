@@ -1,14 +1,8 @@
-import * as pdfjsLib from 'pdfjs-dist';
+import * as pdfjsLib from '../media/pdf/pdfjs';
 import { ImageObject, Point, VideoObject } from '../types';
 import { generateId } from '../utils';
 import { AssetManager } from '../assets/AssetManager';
 import { MediaManager } from '../media/MediaManager';
-
-// Set worker source for pdfjs-dist
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.mjs',
-  import.meta.url
-).toString();
 
 export class FileImportService {
   /**

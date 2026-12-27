@@ -1,8 +1,9 @@
 import { ITool } from './ITool';
-import { Point } from '../../types';
+import { Point, StrokeStyle } from '../../types';
 import { createStrokeObject, createShapeObject } from '../../models';
 import { AddObjectCommand } from '../commands/AddObjectCommand';
 import { PenRegistry, PenPreset, readPointerPressure } from '../../drawing/pens';
+import { recogniseShape, type RecognisedShape } from '../shapeRecognition';
 import type { SnappedPoint } from '../RulerSnapper';
 import type { WhiteboardEngine } from '../WhiteboardEngine';
 
@@ -18,7 +19,17 @@ interface ActiveStroke {
   color: string;
   size: number;
   opacity: number;
+  /** Hold still at the end of a stroke and it becomes a neat shape. */
+  hold?: ReturnType<typeof setTimeout>;
+  heldAt?: Point;
+  shape?: RecognisedShape;
+  snapped?: boolean;
 }
+
+const HOLD_MS = 700;
+/** How far, in screen pixels, a hand may tremble and still count as holding still. */
+const HOLD_SLOP = 7;
+const MIN_SHAPE_SIZE = 60;
 
 /**
  * The pen family tool. Replaces the single hard-coded pen: behaviour comes from
@@ -62,6 +73,45 @@ export class PenFamilyTool implements ITool {
       opacity: active.opacity,
       penId: active.preset.id,
     });
+  }
+
+  private neatens(engine: WhiteboardEngine, active: ActiveStroke): boolean {
+    return engine.getToolSettings().holdForShape !== false && active.preset.supportsSnapping && !active.snapped;
+  }
+
+  /** Restarts the hold timer whenever the pen really moves; when it stays put, shows the neat shape. */
+  private watchForHold(engine: WhiteboardEngine, pointerId: number, active: ActiveStroke, point: Point): void {
+    const slop = HOLD_SLOP / engine.getTransformer().getZoom();
+    if (active.heldAt && Math.hypot(point.x - active.heldAt.x, point.y - active.heldAt.y) <= slop) return;
+    clearTimeout(active.hold);
+    active.heldAt = { x: point.x, y: point.y };
+    if (active.shape) {
+      active.shape = undefined;
+      engine.getRenderer().setActiveShapePreview(null);
+    }
+    if (!this.neatens(engine, active)) return;
+    active.hold = setTimeout(() => {
+      if (this.activeStrokes.get(pointerId) !== active) return;
+      const shape = recogniseShape(active.points, MIN_SHAPE_SIZE / engine.getTransformer().getZoom());
+      if (!shape) return;
+      active.shape = shape;
+      engine.getRenderer().setActiveStroke(pointerId, null);
+      engine.getRenderer().setActiveShapePreview({
+        shapeType: shape.shapeType,
+        start: shape.start,
+        current: shape.end,
+        strokeColor: active.color,
+        fillColor: 'transparent',
+        strokeWidth: active.size,
+        strokeStyle: this.strokeStyleOf(active),
+        shiftKey: false,
+      });
+    }, HOLD_MS);
+  }
+
+  private strokeStyleOf(active: ActiveStroke): StrokeStyle {
+    const mode = active.preset.renderMode;
+    return mode === 'dashed' || mode === 'dotted' ? mode : 'solid';
   }
 
   public onPointerDown(
@@ -109,7 +159,9 @@ export class PenFamilyTool implements ITool {
       : { ...worldPoint };
 
     active.points.push(this.pointWithPressure(snapped, e));
-    this.pushPreview(engine, e.pointerId, active);
+    active.snapped ||= snapped.isSnapped;
+    this.watchForHold(engine, e.pointerId, active, snapped);
+    if (!active.shape) this.pushPreview(engine, e.pointerId, active);
   }
 
   public onPointerUp(
@@ -129,7 +181,27 @@ export class PenFamilyTool implements ITool {
     }
 
     this.activeStrokes.delete(e.pointerId);
+    clearTimeout(active.hold);
     engine.getRulerSnapper().clearSnap(e.pointerId);
+
+    if (active.shape) {
+      const { shapeType, start, end } = active.shape;
+      engine.getRenderer().setActiveStroke(e.pointerId, null);
+      engine.getRenderer().setActiveShapePreview(null);
+      engine.addObject(createShapeObject({
+        shapeType,
+        x: Math.min(start.x, end.x),
+        y: Math.min(start.y, end.y),
+        width: Math.abs(end.x - start.x),
+        height: Math.abs(end.y - start.y),
+        strokeColor: active.color,
+        fillColor: 'transparent',
+        strokeWidth: active.size,
+        strokeStyle: this.strokeStyleOf(active),
+        points: shapeType === 'line' ? [start, end] : undefined,
+      }));
+      return;
+    }
 
     const snapped: SnappedPoint = active.preset.supportsSnapping
       ? engine.getRulerSnapper().snapPoint(worldPoint, e.pointerId, e.shiftKey)
@@ -214,12 +286,19 @@ export class PenFamilyTool implements ITool {
     e: PointerEvent,
     engine: WhiteboardEngine
   ): void {
+    this.dropShape(engine, this.activeStrokes.get(e.pointerId));
     this.activeStrokes.delete(e.pointerId);
     engine.getRulerSnapper().clearSnap(e.pointerId);
     engine.getRenderer().setActiveStroke(e.pointerId, null);
   }
 
+  private dropShape(engine: WhiteboardEngine, active: ActiveStroke | undefined): void {
+    clearTimeout(active?.hold);
+    if (active?.shape) engine.getRenderer().setActiveShapePreview(null);
+  }
+
   public onDeactivate(engine: WhiteboardEngine): void {
+    this.activeStrokes.forEach((active) => this.dropShape(engine, active));
     this.activeStrokes.clear();
     engine.getRulerSnapper().clearAll();
     engine.getRenderer().clearActiveStrokes();

@@ -70,7 +70,7 @@ export function LessonCard({ status, partial, dataState, studentMode, onStart }:
 
 export function NextCard({ status }: { status: LessonStatus }) {
   const next = status.kind === 'now' ? status.next : status.kind === 'between' ? status.next : undefined;
-  return <section className="sc-card sc-next" aria-label="Next period">
+  return <section className="sc-card sc-next" data-subject={next?.subject} aria-label="Next period">
     <h2><CalendarClock size={18} aria-hidden="true" />Next period</h2>
     {next ? <>
       <p className="sc-next-title">{next.subject}</p>

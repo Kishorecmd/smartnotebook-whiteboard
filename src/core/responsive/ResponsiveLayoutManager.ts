@@ -1,5 +1,6 @@
 import { LayoutMode, ResponsiveState } from './LayoutMode';
 import { DeviceCapabilityService } from './DeviceCapabilityService';
+import { layoutFor, loadUiSize, UI_SIZE_KEY, uiScaleFor, type UiSize } from './uiScale';
 
 export class ResponsiveLayoutManager {
   private static instance: ResponsiveLayoutManager;
@@ -34,6 +35,12 @@ export class ResponsiveLayoutManager {
 
   public getState(): ResponsiveState {
     return this.currentState;
+  }
+
+  /** Changes the size of the buttons and panels on this device, straight away. */
+  public setUiSize(size: UiSize): void {
+    try { localStorage.setItem(UI_SIZE_KEY, size); } catch { /* Applies until the page is closed. */ }
+    this.handleResize();
   }
 
   private handleResize() {
@@ -88,16 +95,8 @@ export class ResponsiveLayoutManager {
       }
     }
 
-    // Calculate UI scale based on 1280x720 baseline
-    let uiScale = 1.0;
-    if (mode === LayoutMode.SMARTBOARD || mode === LayoutMode.DESKTOP) {
-      // Scale linearly between 1280 and 3840, up to max 1.25
-      const widthRatio = viewportWidth / 1280;
-      // Let's cap the scale to prevent massive icons at 4k
-      uiScale = Math.min(1.25, Math.max(1.0, widthRatio * 0.4 + 0.6));
-    } else if (mode === LayoutMode.MOBILE) {
-      uiScale = 0.85; // Slightly smaller base for mobile
-    }
+    // The whole window, not the visible part: a tablet's on-screen keyboard must not rearrange the toolbar.
+    const uiScale = uiScaleFor(window.innerWidth, window.innerHeight, isTouch, loadUiSize());
 
     // Attempt to calculate safe areas
     // CSS variables safe-area-inset-* are handled purely in CSS natively using env(),
@@ -123,5 +122,7 @@ export class ResponsiveLayoutManager {
     const root = document.documentElement;
     root.style.setProperty('--ui-scale', state.uiScale.toString());
     root.style.setProperty('--layout-mode', `"${state.mode}"`);
+    // whiteboard.css arranges the header and toolbar from this, so CSS and code never disagree about what fits.
+    root.dataset.wbLayout = layoutFor(window.innerWidth, window.innerHeight, state.uiScale);
   }
 }

@@ -322,6 +322,8 @@ export class StorageService {
    * undo cannot resurrect an object whose bytes were reclaimed.
    */
   public static async collectUnusedMedia(extraDocuments: WhiteboardDocument[] = []): Promise<number> {
+    // Media added while this runs is not on a board or in the library list yet.
+    const started = Date.now();
     try {
       const db = await this.getDB();
       const documents = [...extraDocuments];
@@ -429,7 +431,7 @@ export class StorageService {
       const records = await transaction.store.getAll();
       const removedIds: string[] = [];
       for (const record of records) {
-        if (typeof record?.id === 'string' && !retained.has(record.id)) {
+        if (typeof record?.id === 'string' && !retained.has(record.id) && !(record.createdAt >= started)) {
           await transaction.store.delete(record.id);
           removedIds.push(record.id);
         }
@@ -556,6 +558,30 @@ export class StorageService {
     const result = this.autosaveQueue.then(task, task);
     this.autosaveQueue = result.then(() => undefined, () => undefined);
     return result;
+  }
+
+  /** Resolves once every autosave and recovery point asked for so far is written. */
+  public static async settled(): Promise<void> {
+    await this.autosaveQueue;
+    await this.checkpointQueue;
+  }
+
+  /**
+   * Removes the pictures, sound and video of boards that have left this device,
+   * from the media library too, unless something still here uses them. What was in
+   * the library before `since` stays: on a shared screen it may be someone else's.
+   */
+  public static async forgetMediaOf(documents: WhiteboardDocument[], since: number): Promise<void> {
+    const ids = documents.flatMap((document) => [...referencedMediaIds(document)]);
+    if (ids.length === 0) return;
+    try {
+      const index = JSON.parse(localStorage.getItem(MEDIA_INDEX_KEY) || '{}');
+      for (const id of ids) if (!(index[id]?.createdAt < since)) delete index[id];
+      localStorage.setItem(MEDIA_INDEX_KEY, JSON.stringify(index));
+    } catch {
+      // Without the index, cleanup below still goes by what boards refer to.
+    }
+    await this.collectUnusedMedia();
   }
 
   /** Creates an immutable document snapshot and prunes old automatic history. */

@@ -125,7 +125,7 @@ export class CoordinateTransformer {
   /**
    * Centers and fits a bounding box into the viewport with padding.
    */
-  public zoomToFit(box: BoundingBox, screenWidth: number, screenHeight: number, padding: number = 40): void {
+  public zoomToFit(box: BoundingBox, screenWidth: number, screenHeight: number, padding: number = 40, maxZoom: number = 1.5): void {
     if (box.width <= 0 || box.height <= 0) {
       this.reset();
       return;
@@ -136,7 +136,7 @@ export class CoordinateTransformer {
 
     const scaleX = availableWidth / box.width;
     const scaleY = availableHeight / box.height;
-    const fitZoom = clamp(Math.min(scaleX, scaleY), CoordinateTransformer.MIN_ZOOM, 1.5);
+    const fitZoom = clamp(Math.min(scaleX, scaleY), CoordinateTransformer.MIN_ZOOM, maxZoom);
 
     const boxCenterX = box.minX + box.width / 2;
     const boxCenterY = box.minY + box.height / 2;

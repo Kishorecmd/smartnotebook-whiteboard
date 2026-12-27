@@ -20,6 +20,7 @@ import type { MediaAssetRecord } from '../../media/MediaTypes';
 import { MediaManager } from '../../media/MediaManager';
 import { LibraryService, StorageService } from '../../services';
 import { useWhiteboardStore } from '../../store';
+import { eduPlayTemplate } from '../../templates/eduplay';
 
 type LibraryTab = 'templates' | 'content' | 'assets';
 
@@ -72,7 +73,7 @@ export const LibraryModal: React.FC = () => {
         StorageService.listReusableContent(),
         MediaManager.listAssetsAsync(),
       ]);
-      setTemplates([...LibraryService.getBuiltInTemplates(), ...savedTemplates]);
+      setTemplates([eduPlayTemplate, ...LibraryService.getBuiltInTemplates(), ...savedTemplates]);
       setContent(savedContent);
       setAssets(savedAssets);
     } catch (err) {
@@ -133,9 +134,16 @@ export const LibraryModal: React.FC = () => {
     }
   };
 
-  const applyTemplate = () => {
+  const applyTemplate = async () => {
     if (!templateCandidate) return;
-    startDocumentFromTemplate(LibraryService.createDocumentFromTemplate(templateCandidate));
+    try {
+      const pages = templateCandidate.load ? await templateCandidate.load() : templateCandidate.pages;
+      startDocumentFromTemplate(LibraryService.createDocumentFromTemplate({ ...templateCandidate, pages }));
+    } catch {
+      setTemplateCandidate(null);
+      setError('This template could not be opened. Check the internet connection and try again.');
+      return;
+    }
     setTemplateCandidate(null);
     setLibraryModalOpen(false);
     showToast('Lesson template applied');
@@ -260,7 +268,7 @@ export const LibraryModal: React.FC = () => {
                     <div className="grid sm:grid-cols-2 gap-3"><select aria-label="Template category" value={templateCategory} onChange={(e) => setTemplateCategory(e.target.value as LessonTemplateCategory)} className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white">{Object.entries(categoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><input aria-label="Template tags" value={templateTags} onChange={(e) => setTemplateTags(e.target.value)} placeholder="Tags, separated by commas" className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white outline-none" /></div>
                     <button type="button" onClick={saveTemplate} className="justify-self-end px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white text-sm font-semibold rounded-xl">Save template</button>
                   </div>}
-                  <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{filteredTemplates.map((template) => <article key={template.id} className="flex flex-col p-4 bg-slate-800/60 border border-slate-700/60 rounded-2xl"><div className="flex justify-between gap-2"><div className="p-2 bg-violet-500/15 text-violet-300 rounded-xl"><FileStack className="w-5 h-5" /></div><span className="text-[10px] px-2 py-1 h-fit rounded-full bg-slate-700 text-slate-300">{template.builtIn ? 'Built in' : 'Mine'}</span></div><h3 className="mt-3 text-sm font-bold text-white">{template.title}</h3><p className="mt-1 text-xs text-slate-400 flex-1">{template.description}</p><div className="flex items-center gap-2 mt-3 text-[11px] text-slate-500"><Layers className="w-3 h-3" />{template.pages.length} pages · {categoryLabels[template.category]}</div><div className="flex gap-2 mt-4">{!template.builtIn && <button type="button" aria-label={`Delete template ${template.title}`} onClick={() => void deleteTemplate(template)} className="p-2 text-slate-500 hover:text-rose-300 rounded-xl"><Trash2 className="w-4 h-4" /></button>}<button type="button" onClick={() => setTemplateCandidate(template)} className="flex-1 px-3 py-2 bg-primary-600 hover:bg-primary-500 text-white text-xs font-semibold rounded-xl">Use template</button></div></article>)}</div>
+                  <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{filteredTemplates.map((template) => <article key={template.id} className="flex flex-col p-4 bg-slate-800/60 border border-slate-700/60 rounded-2xl"><div className="flex justify-between gap-2"><div className="p-2 bg-violet-500/15 text-violet-300 rounded-xl"><FileStack className="w-5 h-5" /></div><span className="text-[10px] px-2 py-1 h-fit rounded-full bg-slate-700 text-slate-300">{template.builtIn ? 'Built in' : 'Mine'}</span></div><h3 className="mt-3 text-sm font-bold text-white">{template.title}</h3><p className="mt-1 text-xs text-slate-400 flex-1">{template.description}</p><div className="flex items-center gap-2 mt-3 text-[11px] text-slate-500"><Layers className="w-3 h-3" />{template.pageCount ?? template.pages.length} pages · {categoryLabels[template.category]}</div><div className="flex gap-2 mt-4">{!template.builtIn && <button type="button" aria-label={`Delete template ${template.title}`} onClick={() => void deleteTemplate(template)} className="p-2 text-slate-500 hover:text-rose-300 rounded-xl"><Trash2 className="w-4 h-4" /></button>}<button type="button" onClick={() => setTemplateCandidate(template)} className="flex-1 px-3 py-2 bg-primary-600 hover:bg-primary-500 text-white text-xs font-semibold rounded-xl">Use template</button></div></article>)}</div>
                 </div>
               )}
 
@@ -276,7 +284,7 @@ export const LibraryModal: React.FC = () => {
           )}
         </div>
 
-        {templateCandidate && <div className="absolute inset-0 z-10 flex items-center justify-center p-5 bg-slate-950/85 backdrop-blur-sm"><div role="alertdialog" aria-modal="true" aria-label="Use lesson template" className="w-full max-w-md p-5 bg-slate-900 border border-slate-700 rounded-2xl"><h3 className="text-base font-bold text-white">Start “{templateCandidate.title}”?</h3><p className="mt-2 text-sm text-slate-400">This replaces the current workspace with {templateCandidate.pages.length} template pages. Unsaved work is captured as a recovery checkpoint first.</p><div className="flex justify-end gap-2 mt-5"><button type="button" onClick={() => setTemplateCandidate(null)} className="px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 rounded-xl">Cancel</button><button type="button" onClick={applyTemplate} className="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white text-sm font-semibold rounded-xl">Use template</button></div></div></div>}
+        {templateCandidate && <div className="absolute inset-0 z-10 flex items-center justify-center p-5 bg-slate-950/85 backdrop-blur-sm"><div role="alertdialog" aria-modal="true" aria-label="Use lesson template" className="w-full max-w-md p-5 bg-slate-900 border border-slate-700 rounded-2xl"><h3 className="text-base font-bold text-white">Start “{templateCandidate.title}”?</h3><p className="mt-2 text-sm text-slate-400">This replaces the current workspace with {templateCandidate.pageCount ?? templateCandidate.pages.length} template pages. Unsaved work is captured as a recovery checkpoint first.</p><div className="flex justify-end gap-2 mt-5"><button type="button" onClick={() => setTemplateCandidate(null)} className="px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 rounded-xl">Cancel</button><button type="button" onClick={() => void applyTemplate()} className="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white text-sm font-semibold rounded-xl">Use template</button></div></div></div>}
       </div>
     </div>
   );

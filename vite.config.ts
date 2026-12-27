@@ -3,12 +3,16 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
+import { existsSync } from 'node:fs'
+import { OLDEST_BROWSERS, olderBrowserStyles } from './older-browsers.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __HAS_COW_MOO_RECORDING__: JSON.stringify(existsSync(fileURLToPath(new URL('./public/admissions/audio/cow-moo.mp3', import.meta.url)))) },
   plugins: [
     react(), 
     tailwindcss(),
+    olderBrowserStyles(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
@@ -38,7 +42,7 @@ export default defineConfig({
         // The HTML shell is deliberately absent: precaching it serves a document
         // that keeps naming the hashed bundles of whichever build installed it,
         // and those 404 once a later deploy replaces them.
-        globPatterns: ['**/*.{js,css,ico,png,svg,woff2,ttf,wasm,worker.mjs}'],
+        globPatterns: ['**/*.{js,css,ico,png,svg,woff2,ttf,wasm,worker.mjs}', 'assets/*.webp'],
         maximumFileSizeToCacheInBytes: 5000000,
         cleanupOutdatedCaches: true,
         // vite-plugin-pwa otherwise registers a cache-first NavigationRoute
@@ -64,6 +68,9 @@ export default defineConfig({
       }
     })
   ],
+  // Smart TVs keep the browser they were sold with, so the board is built for browsers that are some years old.
+  build: { target: OLDEST_BROWSERS, cssTarget: OLDEST_BROWSERS },
+  worker: { format: 'es' },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useWhiteboardStore } from '../../store';
 import { PenRegistry } from '../../drawing/pens';
+import { saveHoldForShape } from '../../store/slices/toolSlice';
 
 const SIZE_PRESETS = [1, 2, 3, 5, 8, 12, 20, 30, 50];
 
@@ -119,6 +120,14 @@ export const PenContextBar: React.FC = () => {
             aria-label="Pen opacity"
           />
         </div>
+      )}
+
+      {preset.supportsSnapping && (
+        <label className="flex min-h-[40px] cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-slate-300">
+          <input type="checkbox" className="h-5 w-5 accent-primary-600" checked={toolSettings.holdForShape !== false}
+            onChange={(e) => { saveHoldForShape(e.target.checked); updateToolSettings({ holdForShape: e.target.checked }); }} />
+          Neat shapes: draw a line, circle or box, then hold still
+        </label>
       )}
 
       {/* Crayon specific presets */}

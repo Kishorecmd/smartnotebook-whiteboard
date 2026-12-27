@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 import {
   WhiteboardDocument,
+  WhiteboardPage,
   ToolType,
   ToolSettings,
   CanvasBackgroundType,
@@ -74,7 +75,8 @@ export interface DocumentSlice {
   setDocument: (doc: WhiteboardDocument) => void;
   setDocumentTitle: (title: string) => void;
   newDocument: () => void;
-  saveCurrentDocument: () => Promise<void>;
+  /** Saves the open board to My boards on this device, and returns what was saved. */
+  saveCurrentDocument: () => Promise<WhiteboardDocument>;
   loadDocumentById: (id: string) => Promise<void>;
   loadDocumentFromObject: (doc: WhiteboardDocument) => void;
   deleteDocumentById: (id: string) => Promise<void>;
@@ -88,6 +90,8 @@ export interface PageSlice {
   setActivePageIndex: (index: number) => void;
   addPage: (background?: string, backgroundType?: CanvasBackgroundType) => void;
   deletePage: (pageId: string) => void;
+  /** Puts a page back where it was, for undoing a delete. */
+  restorePage: (page: WhiteboardPage, index: number) => void;
   duplicatePage: (pageId: string) => void;
   renamePage: (pageId: string, newTitle: string) => void;
   reorderPages: (fromIndex: number, toIndex: number) => void;
@@ -180,6 +184,9 @@ export interface PdfSlice {
   importPdfToCanvas: () => void;
 }
 
+/** A button on a message, such as Undo. */
+export interface ToastAction { label: string; run: () => void }
+
 /** Modals, panels and other transient UI flags. */
 export interface UiSlice {
   isPageDrawerOpen: boolean;
@@ -197,6 +204,7 @@ export interface UiSlice {
   isLibraryModalOpen: boolean;
   libraryInitialTab: 'templates' | 'content' | 'assets';
   toastMessage: string | null;
+  toastAction: ToastAction | null;
 
   // Active Teaching Overlay Tools (e.g. Timer, Calculator)
   activeOverlayTools: string[];
@@ -216,7 +224,8 @@ export interface UiSlice {
   setLibraryModalOpen: (open: boolean) => void;
   openLibrary: (tab?: 'templates' | 'content' | 'assets') => void;
   toggleOverlayTool: (toolId: string) => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, action?: ToastAction) => void;
+  dismissToast: () => void;
 }
 
 export interface ResponsiveSlice {

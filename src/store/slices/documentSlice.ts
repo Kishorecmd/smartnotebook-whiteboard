@@ -34,7 +34,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = normalizedDoc.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.resetZoom();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint
@@ -74,7 +74,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects([], false);
       engine.setBackground('#ffffff', 'plain');
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint
@@ -83,14 +83,21 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
   },
 
   saveCurrentDocument: async () => {
-    const { document, activePageIndex } = get();
+    const { document, activePageIndex, isDirty } = get();
     const updatedDoc = {
       ...document,
       activePageIndex,
-      updatedAt: Date.now(),
+      // Saving again without a change is the same board, not a newer one.
+      updatedAt: isDirty ? Date.now() : document.updatedAt,
     };
     await StorageService.saveDocument(updatedDoc);
-    set({ document: updatedDoc, isDirty: false });
+    // Anything drawn while that was being written is still unsaved.
+    if (get().document === document) {
+      set({ document: updatedDoc, isDirty: false });
+      // The copy restored after a reload must be this same saved board, not one that looks different from it.
+      void StorageService.saveAutosave(updatedDoc);
+    }
+    return updatedDoc;
   },
 
   loadDocumentFromObject: (doc: WhiteboardDocument) => {
@@ -116,7 +123,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = normalizedDoc.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.resetZoom();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint
@@ -175,7 +182,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = restoredDocument.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.resetZoom();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
 
@@ -206,7 +213,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = templateDocument.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.resetZoom();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint

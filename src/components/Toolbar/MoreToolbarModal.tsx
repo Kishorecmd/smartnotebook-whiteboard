@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   X, MousePointer, Hand, Pen, Highlighter, Eraser, Shapes, Type, Image as ImageIcon,
-  Undo2, Redo2, Trash2, GraduationCap
+  Undo2, Redo2, Trash2, GraduationCap, Maximize2, Palette
 } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
 import { ToolButton } from './ToolButton';
@@ -22,7 +22,7 @@ export const MoreToolbarModal: React.FC<MoreToolbarModalProps> = ({
   onSelectPopover,
   hiddenItemIds,
 }) => {
-  const { toolSettings, setTool, history, undo, redo, setClearDialogOpen, setTeachingPanelOpen, responsiveState, activateLastPen } = useWhiteboardStore();
+  const { toolSettings, setTool, history, undo, redo, setClearDialogOpen, setTeachingPanelOpen, responsiveState, activateLastPen, zoomToFit, togglePageDrawer } = useWhiteboardStore();
 
   if (!isOpen || hiddenItemIds.length === 0) return null;
 
@@ -65,7 +65,7 @@ export const MoreToolbarModal: React.FC<MoreToolbarModalProps> = ({
       case 'redo':
         return <ToolButton key={id} showLabel icon={<Redo2 className="w-6 h-6" />} label="Redo" onClick={() => handleTool(redo)} isDisabled={!history.canRedo} className="w-full flex-1" />;
       case 'delete':
-        return <ToolButton key={id} showLabel icon={<Trash2 className="w-6 h-6" />} label="Clear page" onClick={() => handleTool(() => setClearDialogOpen(true))} variant="danger" className="w-full flex-1" />;
+        return <ToolButton key={id} showLabel icon={<Trash2 className="w-6 h-6" />} label="Clear" onClick={() => handleTool(() => setClearDialogOpen(true))} variant="danger" className="w-full flex-1" />;
       default:
         return null;
     }
@@ -99,8 +99,10 @@ export const MoreToolbarModal: React.FC<MoreToolbarModalProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-2 justify-items-center">
           {hiddenItemIds.map(renderItem)}
+          <ToolButton showLabel icon={<Maximize2 className="w-6 h-6" />} label="Fit page" onClick={() => handleTool(zoomToFit)} className="w-full flex-1" />
+          <ToolButton showLabel icon={<Palette className="w-6 h-6" />} label="Paper" onClick={() => handleTool(togglePageDrawer)} className="w-full flex-1" />
         </div>
       </div>
     </>

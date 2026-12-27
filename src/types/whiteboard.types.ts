@@ -331,6 +331,8 @@ export interface ViewportTransform {
 
 export interface ToolSettings {
   autoGrouping?: 'off' | 'words' | 'sentences';
+  /** Holding the pen still at the end of a stroke turns it into a neat shape. On unless switched off. */
+  holdForShape?: boolean;
   tool: ToolType;
   color: string;
   penWidth: number;
