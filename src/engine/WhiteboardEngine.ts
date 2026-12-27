@@ -53,7 +53,7 @@ import {
   TextEditRequest,
   Point,
 } from '../types';
-import { getCombinedBoundingBox, calculateBoundingBox, generateId } from '../utils';
+import { clamp, getCombinedBoundingBox, calculateBoundingBox, generateId } from '../utils';
 
 export interface WhiteboardEngineOptions {
   canvas: HTMLCanvasElement;
@@ -955,10 +955,19 @@ export class WhiteboardEngine {
     if (!totalBounds) return;
 
     const rect = this.canvasElement.getBoundingClientRect();
-    this.transformer.zoomToFit(totalBounds, rect.width, rect.height, 40);
+    this.transformer.zoomToFit(totalBounds, rect.width, this.heightAboveToolbar(rect), 40);
     this.renderer.requestRender();
     this.updateSelectionVisuals();
     this.notifyViewportChange();
+  }
+
+  /** The board runs on behind the bottom toolbar; a fitted page should end above it. */
+  private heightAboveToolbar(board: DOMRect): number {
+    const toolbar = document.querySelector('.wb-dock, .wb-present-bar')?.getBoundingClientRect();
+    if (!toolbar || toolbar.height === 0) return board.height;
+    // The fit leaves its own margin, so let that margin overlap the toolbar a little,
+    // and never give up more than a quarter of a small screen.
+    return clamp(toolbar.top - board.top + 24, board.height * 0.75, board.height);
   }
 
   public getViewportTransform(): ViewportTransform {

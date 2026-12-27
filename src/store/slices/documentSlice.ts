@@ -182,7 +182,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = restoredDocument.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
 

@@ -112,7 +112,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
       const activePage = updatedPages[newActiveIndex];
       engine.setObjects(activePage.objects, false);
       engine.setBackground(activePage.background, activePage.backgroundType);
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
 
@@ -138,7 +138,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
     void StorageService.saveAutosave(updatedDoc);
@@ -199,7 +199,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects(clonedPage.objects, false);
       engine.setBackground(clonedPage.background, clonedPage.backgroundType);
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
 
