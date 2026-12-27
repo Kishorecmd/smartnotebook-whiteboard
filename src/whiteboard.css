@@ -381,3 +381,59 @@ html[data-wb-layout='short'] .tt-dialog :is(.tt-header p,.tt-eyebrow,.tt-footer)
 .wb-boards-ask button{border:1px solid #cfdcc6}
 .wb-boards-ask .wb-boards-problem{margin:0}
 @media (max-width:480px){.wb-boards-row .has-text{flex-direction:column;gap:1px;font-size:11px;white-space:normal;max-width:84px;line-height:1.1}.wb-boards-user small{display:none}}
+
+/* EduPlay Board. Keep controls within the existing zoom-aware toolbar geometry. */
+.wb-workspace .wb-header{background:linear-gradient(100deg,#fff,#f2efff 65%,#edf7ff);border-bottom:1px solid #d6ddf2;box-shadow:0 2px 12px #2222670a}
+.wb-header .wb-school-logo{display:block;width:50px;height:50px;object-fit:contain}
+.wb-header .wb-brand-name{font-family:Outfit,Inter,sans-serif;font-size:21px;color:#272158;font-weight:800;line-height:1.1}
+.wb-header .wb-brand-name small{color:#5845b9;letter-spacing:1.6px;font-size:9px}
+.wb-header .wb-document{border-color:#d3d6f3}
+.wb-header .wb-document-name{color:#273056;font-size:15px;font-weight:700}
+.wb-header .wb-document-name svg{color:#6254c6}
+.wb-header .wb-header-button,.wb-header .wb-more-button{color:#263465;border-radius:13px;font-weight:650}
+.wb-header .wb-classroom-link{background:#e0f5ff;border-color:#c4e8fc;color:#095784}
+.wb-header .wb-templates{background:#ece6ff;color:#5233ae;border-color:#ded4ff}
+.wb-header .wb-boards-link svg{color:#006e69}
+.wb-header .wb-export-link svg{color:#4a49bc}
+.wb-header .wb-header-button:hover,.wb-header .wb-more-button:hover{background:#dedcff;color:#352785}
+.wb-workspace .wb-header .wb-present-button{background:linear-gradient(125deg,#5943d4,#3146cf);border-radius:13px;box-shadow:0 3px 8px #4120b72e;font-weight:700}
+.wb-present-button svg{fill:currentColor}
+.wb-quick-ink{display:none;align-items:center;padding:2px;background:white;border-radius:24px;box-shadow:0 0 0 1px #dce0f5}
+.wb-quick-ink button{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:0;background:none;cursor:pointer}
+.wb-quick-ink span{display:grid;place-items:center;width:26px;height:26px;color:white;border-radius:50%}
+.wb-quick-ink button[aria-pressed=true] span{box-shadow:0 0 0 3px white,0 0 0 5px #5448bd}
+.wb-quick-ink button:hover{background:#efebff}
+@media(min-width:1450px){.wb-header .wb-quick-ink{display:flex;flex:none}}
+@media(max-width:980px){.wb-header .wb-templates span{display:none}.wb-header .wb-school-logo{width:40px;height:40px}}
+@media(max-width:450px){.wb-header .wb-school-logo{width:34px;height:34px}}
+[data-wb-layout='short'] .wb-header .wb-school-logo{width:34px;height:34px}
+.wb-workspace .wb-ui .main-toolbar-strip{background:#fff!important;border-color:#d5d9f3!important;box-shadow:0 5px 24px #2c29721c,0 2px 5px #2b26550f!important}
+.wb-workspace .wb-ui .wb-tool,.wb-workspace .wb-ui .wb-split-tool,.wb-workspace .wb-ui .wb-colour-tool{color:#243663!important;border-radius:13px}
+.wb-workspace .wb-ui .wb-tool>span,.wb-workspace .wb-split-label{font-weight:650}
+.wb-workspace .wb-ui .wb-tool svg,.wb-workspace .wb-ui .wb-split-main svg{stroke-width:2}
+.wb-workspace .wb-ui .wb-tool[aria-label='Select'] svg,.wb-workspace .wb-ui .wb-tool[aria-label='Pan'] svg{color:#1464aa}
+.wb-workspace .wb-ui .wb-split-main[aria-label='Pen'] svg{color:#4233bd}
+.wb-workspace .wb-ui .wb-split-main[aria-label='Marker'] svg{color:#a14a00;fill:#ffda77}
+.wb-workspace .wb-ui .wb-split-main[aria-label='Eraser'] svg{color:#ad3065;fill:#ffdeed}
+.wb-workspace .wb-ui .wb-tool[aria-label='Shapes']{background:#fff2cd;color:#8b4304!important}
+.wb-workspace .wb-ui .wb-tool[aria-label='Text']{background:#d8f8ef;color:#006459!important}
+.wb-workspace .wb-ui .wb-tool[aria-label='Media']{background:#ffe5ef;color:#9c285b!important}
+.wb-workspace .wb-ui .wb-tool[aria-label^='Teach']{background:#ebe6ff;color:#5636ad!important}
+.wb-workspace .wb-ui .wb-tool[data-variant='danger']{color:#ac2c34!important}
+.wb-workspace .wb-ui .main-toolbar-strip :is(.wb-tool,.wb-split-tool,.wb-colour-tool):hover:not(:disabled){background:#e9edff!important}
+.wb-workspace .wb-ui .main-toolbar-strip .wb-tool[aria-pressed=true],
+.wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true]{background:#503ec9!important;border-color:#3e30b4!important;color:white!important;box-shadow:0 3px 9px #3928ab3d!important}
+.wb-workspace .wb-ui .main-toolbar-strip .wb-tool[aria-pressed=true] svg,
+.wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true] button,
+.wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true] svg{color:#fff!important;fill:none}
+.wb-workspace .wb-ui .wb-split-tool[data-active=true] button[aria-expanded=true]{background:#34269e!important}
+.wb-workspace .wb-ui .wb-split-tool>div{background:#c9cde9}
+.wb-workspace .wb-ui .wb-dock-context :is(.wb-background-button,.wb-page-controls>div:first-child,.wb-tool-help>div),.wb-workspace .wb-dock-context>div:last-child{background:#fafaff!important;color:#304075;border-color:#d9dff7!important;border-radius:14px}
+.wb-workspace .wb-ui .wb-dock-context button{color:#364676!important}
+.wb-workspace .wb-ui .wb-dock-context button:not(:disabled):hover{background:#e9e6ff!important}
+.wb-workspace .wb-menu,.wb-workspace .wb-page-drawer{background:#fbfbff;border-color:#dfe1f8;color:#233062}
+.wb-workspace .wb-menu :is(button,label.wb-menu-item),.wb-workspace .wb-menu h3{color:#263363}
+.wb-workspace .wb-menu svg{color:#5544c3}
+.wb-workspace .wb-menu :is(button,label.wb-menu-item):hover{background:#eeebff}
+.wb-workspace .wb-menu .wb-size-choice button[aria-pressed=true]{color:white;background:#503ec9}
+.wb-workspace .wb-ui :is(button,input,select):focus-visible{outline:3px solid #e29816!important;outline-offset:2px}
