@@ -14,6 +14,8 @@ Tick each box, or write what happened instead.
 
 # Part 1: new whiteboard, no sign-in
 
+**Result, 27 December 2026: passed.** The school tried it over the Wi-Fi, before the release, and reported that everything worked (version 72da34e). The device models, browser versions and single steps were not written down, so the boxes below are left open. Fill in the table above if you can: the oldest TV's model matters most.
+
 You need a PDF of three or more pages, with upright and wide pages if you can. Use one with no student names.
 
 ## A. Older TVs (start with the oldest TV)
@@ -65,7 +67,7 @@ If the page is blank, photograph it and write down the model and browser version
 
 **These tests need the new version on the live sites.** Sign-in works only on whiteboard.jaihind.school, so it cannot be tried on real devices earlier. Choose a time with no lessons: once `MY_BOARDS_ENABLED=1` is set, every teacher can see the feature.
 
-- [ ] Part 1 has passed.
+- [x] Part 1 has passed (27 December 2026).
 - [ ] ERP, then LMS, then whiteboard are released, and `MY_BOARDS_ENABLED=1` is set on the whiteboard server.
 - [ ] `https://whiteboard.jaihind.school/api/health` shows `"myBoards":true`.
 
