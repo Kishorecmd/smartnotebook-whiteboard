@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { dateKey, minuteOfDay, type Mapping, type Snapshot } from '../dashboard/model';
+import { dateKey, minuteOfDay, type Mapping, type Snapshot, type Weather } from '../dashboard/model';
 import type { ClassroomData } from '../dashboard/data';
 import { DashboardModal } from '../dashboard/dialogs';
 import { Avatar } from '../dashboard/Avatar';
 import { AttendanceCard, LessonCard, NextCard } from './cards';
 import { TimetableStrip } from './TimetableStrip';
 import { attendanceStatus, classDataState, greetingFor, lessonStatus, NO_DATA_TEXT, parseObjectives, timetableItems, type Objective } from './homeModel';
-import { BirthdayCard, ObjectivesCard, WordOfTheDay } from './extras';
+import { BirthdayCard, ObjectivesCard } from './extras';
+import { WordOfTheDay } from './WordCard';
+import { TeacherBadge } from './TeacherBadge';
+import { WeatherBanner } from './Weather';
 import './home.css';
 import { Studio, StudioTools } from './Studio';
 import type { StudioState } from './studioModel';
@@ -17,6 +20,7 @@ type Props = {
   now: number;
   mapping: Mapping | null;
   snapshot: Snapshot | null;
+  weather: Weather | null;
   studentMode: boolean;
   studio: StudioState;
   data: ClassroomData;
@@ -28,7 +32,7 @@ type Props = {
 };
 
 /** The welcome dashboard: who is here, what is happening now, and one tap to start teaching. */
-export function HomeScreen({ now, mapping, snapshot, studentMode, studio, data, preview, onPreview, onStartLesson, onConnection, onTakeAttendance }: Props) {
+export function HomeScreen({ now, mapping, snapshot, weather, studentMode, studio, data, preview, onPreview, onStartLesson, onConnection, onTakeAttendance }: Props) {
   const [list, setList] = useState<'present' | 'absent' | null>(null);
   const [editingGoal, setEditingGoal] = useState(false);
   // Objectives are kept for this session only, like the old single goal.
@@ -64,13 +68,15 @@ export function HomeScreen({ now, mapping, snapshot, studentMode, studio, data, 
       <div className="hello">
         <h1>{greetingFor(minuteOfDay(now, timezone))}{mapping ? `, ${mapping.grade}` : ''}!</h1>
         <p>{date}{mapping ? ` · Section ${mapping.section}` : ''}</p>
+        {!studentMode && <a className="sc-admissions-link" href="/?experience=admissions" target="_blank" rel="noopener noreferrer">Admissions presentation ↗</a>}
       </div>
-      {!studentMode && <a className="sc-admissions-link" href="/?experience=admissions" target="_blank" rel="noopener noreferrer">A Day at Jaihind · Admissions presentation ↗</a>}
+      {snapshot && <TeacherBadge role="Class teacher" name={snapshot.teacher} photo={snapshot.teacherPhoto} />}
+      <WeatherBanner weather={weather} now={now} sample={preview} />
       {!mapping && !preview && !studentMode && <button className="sc-link" onClick={() => onPreview(true)}>Preview the layout with sample data</button>}
     </section>
 
     <div className="sc-cards">
-      {!studentMode && studio.has(0) && <AttendanceCard status={attendance} canTake={!!mapping && !preview && !!snapshot} onTake={onTakeAttendance} onList={setList} onSignIn={onConnection} onRetry={data.refresh} />}
+      {!studentMode && studio.has(0) && <AttendanceCard status={attendance} students={snapshot?.attendance.students ?? []} canTake={!!mapping && !preview && !!snapshot} onTake={onTakeAttendance} onList={setList} onSignIn={onConnection} onRetry={data.refresh} />}
       <LessonCard status={lesson} partial={!!snapshot && !snapshot.timetable.complete} dataState={dataState} studentMode={studentMode} onStart={onStartLesson} />
       {studio.has(1) && <NextCard status={lesson} />}
     </div>
@@ -81,7 +87,7 @@ export function HomeScreen({ now, mapping, snapshot, studentMode, studio, data, 
       <StudioTools studio={studio} studentMode={studentMode} />
       {studio.has(3) && <ObjectivesCard objectives={goals} studentMode={studentMode} onEdit={openEditor}
         onToggle={i => setObjectives(goals.map((o, j) => (j === i ? { ...o, done: !o.done } : o)))} />}
-      {studio.has(4) && <WordOfTheDay date={dateKey(now, timezone)} />}
+      {studio.has(4) && <WordOfTheDay date={dateKey(now, timezone)} studentMode={studentMode} />}
       {studio.has(5) && !studentMode && birthdays.length > 0 && <BirthdayCard students={birthdays} />}
     </div>
 

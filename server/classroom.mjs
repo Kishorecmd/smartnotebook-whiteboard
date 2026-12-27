@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import express from 'express';
 import { BOARD_MAX_BYTES, lmsClient, lmsConfig, lmsCourse, lmsCourses, verifyLmsAssertion } from './classroom-lms.mjs';
-import { erpBase, clean, classesFromTeacher, minimalStudents, attendanceFromERP, teacherLessons, dayParts, photoUrl, ATTENDANCE_STATUSES, statusToERP } from './classroom-adapter.mjs';
+import { erpBase, clean, classesFromTeacher, minimalStudents, attendanceFromERP, teacherLessons, classDayPeriods, dayParts, photoUrl, ATTENDANCE_STATUSES, statusToERP } from './classroom-adapter.mjs';
 
 const COOKIE = 'jhw_class_teacher';
 const IDLE = 30 * 60_000;
 const MAX_AGE = 8 * 60 * 60_000;
-const routes = new Set(['login', 'logout', 'profile', 'diary/sections', 'students', 'attendance', 'attendance/save', 'timetable', 'homework', 'notices']);
+const routes = new Set(['login', 'logout', 'profile', 'diary/sections', 'students', 'attendance', 'attendance/save', 'timetable', 'class-day', 'homework', 'notices']);
 const failure = (status, code) => Object.assign(new Error(code), { status, code });
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const PHOTO_MAX_BYTES = 3_000_000;
@@ -114,7 +114,7 @@ export function classroomRouter({ fetchImpl = fetch, now = Date.now, base = erpB
       const result = await erp('login', null, null, { username: credential, password, device_info: 'Jaihind Smart Classroom' });
       token = result.api_token;
       if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw failure(503, 'ERP_UNAVAILABLE');
-      const s = { token, credential, userId: Number.isInteger(result.user_id) ? result.user_id : null, lms: null, name: clean(result.teacher_name), created: now(), lastSeen: now(), photos: new Map(), photoIds: new Map() };
+      const s = { token, credential, userId: Number.isInteger(result.user_id) ? result.user_id : null, lms: null, classDayRetry: 0, name: clean(result.teacher_name), created: now(), lastSeen: now(), photos: new Map(), photoIds: new Map() };
       const classes = await scope(s);
       discard(sessionId(req));
       const id = randomBytes(32).toString('hex');
@@ -166,6 +166,10 @@ export function classroomRouter({ fetchImpl = fetch, now = Date.now, base = erpB
       const mapping = mappingFrom(req.body?.mapping, await scope(s));
       const { date, weekday } = dayParts(new Date(now()), mapping.timezone);
       const query = { class_id: mapping.classId, section_id: mapping.sectionId };
+      // Every subject teacher's lessons. An ERP without this address yet must not
+      // end the session, so any failure falls back to the teacher's own lessons.
+      const wholeDay = now() < s.classDayRetry ? null
+        : erp('class-day', s.token, { ...query, day: weekday }).catch(() => { s.classDayRetry = now() + 10 * 60_000; return null; });
       const results = await Promise.allSettled([
         erp('profile', s.token), erp('students', s.token, query), erp('attendance', s.token, { ...query, date }),
         erp('timetable', s.token), erp('homework', s.token, { limit: 100 }), erp('notices', s.token, { limit: 20 }),
@@ -176,11 +180,15 @@ export function classroomRouter({ fetchImpl = fetch, now = Date.now, base = erpB
       const [profile, students, attendance, timetable, homework, notices] = results.map(r => r.status === 'fulfilled' ? r.value : null);
       if (!Array.isArray(students.data) || !Array.isArray(attendance.data) || attendance.date !== date || typeof attendance.already_saved !== 'boolean' || !profile.data?.year_id) throw failure(503, 'ERP_UNAVAILABLE');
       stillActive(req, s);
+      const classDay = classDayPeriods(await wholeDay, base).map(p => ({ ...p, teacherPhoto: photoRef(s, p.teacherPhoto) }));
+      stillActive(req, s);
+      const teacherPhoto = photoRef(s, photoUrl(profile.data.photo, base));
       const totals = attendanceFromERP(attendance, base);
       totals.students = totals.students.map(student => ({ ...student, photo: photoRef(s, student.photo) }));
-      res.json({ date, updatedAt: now(), academicYearId: String(profile.data.year_id), teacher: s.name, teacherPhoto: photoRef(s, photoUrl(profile.data.photo, base)), attendance: totals,
+      res.json({ date, updatedAt: now(), academicYearId: String(profile.data.year_id), teacher: s.name, teacherPhoto, attendance: totals,
         students: minimalStudents(students.data, date.slice(5), base).map(student => ({ ...student, photo: photoRef(s, student.photo) })),
-        timetable: { complete: false, periods: timetable ? teacherLessons(timetable, mapping, weekday, s.name) : [] },
+        timetable: classDay.length ? { complete: true, periods: classDay }
+          : { complete: false, periods: timetable ? teacherLessons(timetable, mapping, weekday, s.name).map(p => ({ ...p, teacherPhoto })) : [] },
         homework: (Array.isArray(homework?.data) ? homework.data : []).filter(h => h.class_name === mapping.grade && h.section_name === mapping.section && h.assigned_date === date).map(h => ({ title: clean(h.title), text: clean(h.description, 4000), subject: clean(h.subject_name) })),
         notices: (Array.isArray(notices?.data) ? notices.data : []).map(n => ({ title: clean(n.title), text: clean(n.message, 4000), public: n.target_scope === 'all' })),
       });

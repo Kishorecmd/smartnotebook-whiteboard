@@ -1,9 +1,7 @@
-import { CheckCircle2, Circle, Target, Pencil, Lightbulb, Volume2, Cake } from 'lucide-react';
-import { CVC_WORDS, LETTER_PICTURES } from '../games/content';
-import { say } from '../games/feedback';
+import { CheckCircle2, Circle, Target, Pencil, Cake } from 'lucide-react';
 import { Avatar } from '../dashboard/Avatar';
 import type { Student } from '../dashboard/model';
-import { wordOfTheDay, type Objective } from './homeModel';
+import type { Objective } from './homeModel';
 
 /** Today's learning objectives; the teacher ticks them off as the lesson goes. */
 export function ObjectivesCard({ objectives, studentMode, onToggle, onEdit }: { objectives: Objective[]; studentMode: boolean; onToggle: (index: number) => void; onEdit: () => void }) {
@@ -17,21 +15,6 @@ export function ObjectivesCard({ objectives, studentMode, onToggle, onEdit }: { 
           : <button className={o.done ? 'is-done' : ''} aria-pressed={o.done} onClick={() => onToggle(i)}>{o.done ? <CheckCircle2 size={22} aria-hidden="true" /> : <Circle size={22} aria-hidden="true" />}{o.text}</button>}
       </li>)}
     </ul> : <p className="sc-card-copy">{studentMode ? 'Let’s learn something new today.' : 'Add what the class will learn today.'}</p>}
-  </section>;
-}
-
-const WORDS = [...LETTER_PICTURES, ...CVC_WORDS].filter((w, i, all) => all.findIndex(x => x.word === w.word) === i);
-
-/** A picture word that changes each day, with a button to hear it. */
-export function WordOfTheDay({ date }: { date: string }) {
-  const { word, picture } = wordOfTheDay(date, WORDS);
-  return <section className="sc-card sc-mini sc-word-day" aria-label="Word of the day">
-    <h2><Lightbulb size={17} aria-hidden="true" />Word of the day</h2>
-    <div className="sc-word-body">
-      <span className="sc-word-picture" role="img" aria-label={word}>{picture}</span>
-      <b>{word[0].toUpperCase() + word.slice(1)}</b>
-      <button className="sc-say" aria-label={`Say ${word}`} onClick={() => say(word)}><Volume2 size={22} /></button>
-    </div>
   </section>;
 }
 

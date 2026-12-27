@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { BookOpen, ChevronDown, Unlink, Settings, Users, Cake, Volume2, VolumeX, House, PenLine, LayoutGrid, ClipboardCheck, LibraryBig, Gamepad2, MoreHorizontal, LogIn, Sun, CloudSun, CloudRain, CircleAlert, Wifi, WifiOff, RefreshCw, QrCode, Globe, MonitorPlay, Settings2, LogOut, Lock } from 'lucide-react';
-import { weatherCondition, type Snapshot } from '../dashboard/model';
+import { BookOpen, ChevronDown, Unlink, Settings, Users, Cake, Volume2, VolumeX, House, PenLine, LayoutGrid, ClipboardCheck, LibraryBig, Gamepad2, MoreHorizontal, LogIn, CircleAlert, Wifi, WifiOff, RefreshCw, QrCode, Globe, MonitorPlay, Settings2, LogOut, Lock } from 'lucide-react';
+import type { Snapshot } from '../dashboard/model';
 import { Avatar } from '../dashboard/Avatar';
 import { setSoundOn, soundOn } from '../games/feedback';
 import { classroomRequest, type ClassroomData } from '../dashboard/data';
 import { DashboardModal, QrDialog } from '../dashboard/dialogs';
 import { disconnectLms } from '../lms/classroomLessons';
-import type { SyncStatus, WeatherStatus } from './homeModel';
+import type { SyncStatus } from './homeModel';
 
 export type RailTarget = 'home' | 'board' | 'screens' | 'attendance' | 'students' | 'lessons' | 'library' | 'games' | 'more' | 'settings';
 
@@ -31,23 +31,6 @@ export function SyncIndicator({ status, onClick }: { status: SyncStatus; onClick
   return <button className={`sc-sync sc-sync-${status.kind}`} onClick={onClick} aria-label={`${status.label}${status.detail ? `, ${status.detail}` : ''}. Classroom connection settings`}>
     <Icon size={16} aria-hidden="true" /><span><b>{status.label}</b>{status.detail && <small>{status.detail}</small>}</span>
   </button>;
-}
-
-export function WeatherChip({ status, sample }: { status: WeatherStatus; sample: boolean }) {
-  const [open, setOpen] = useState(false);
-  if (status.kind === 'unavailable') return <span className="sc-weather sc-weather-none">Weather unavailable</span>;
-  const { weather } = status;
-  const Icon = weather.code === 0 ? Sun : weather.code <= 3 ? CloudSun : CloudRain;
-  return <>
-    <button className={`sc-weather ${status.kind === 'stale' ? 'sc-weather-stale' : ''}`} onClick={() => setOpen(true)} aria-label={`${Math.round(weather.temperature)} degrees, ${weatherCondition(weather.code)}. Weather details`}>
-      <Icon size={20} aria-hidden="true" /><b>{Math.round(weather.temperature)}°C</b><span>{weatherCondition(weather.code)}</span>
-    </button>
-    {open && <DashboardModal title={`Weather · ${weather.city}`} close={() => setOpen(false)}>
-      <p className="sc-weather-big"><Icon size={40} aria-hidden="true" />{Math.round(weather.temperature)}°C · {weatherCondition(weather.code)}</p>
-      <p>Feels like {Math.round(weather.feelsLike)}° · High {Math.round(weather.high)}° · Low {Math.round(weather.low)}° · Rain {weather.rain}%</p>
-      <p className="live-muted">{sample ? 'Sample weather.' : `Updated ${status.age}. Weather by `}{!sample && <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>}</p>
-    </DashboardModal>}
-  </>;
 }
 
 type MoreProps = { snapshot: Snapshot | null; data: ClassroomData; close: () => void; onConnection: () => void; onOpenWhiteboard: (dialog: 'library' | 'website' | 'youtube') => void };

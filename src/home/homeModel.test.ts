@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../dashboard/model';
 import { ago, attendanceStatus, classDataState, displayTime, greetingFor, lessonStatus, parseObjectives, syncStatus, timetableItems, weatherStatus, wordOfTheDay } from './homeModel';
+import { DAILY_WORDS } from './dailyWords';
+import { skyFor } from '../dashboard/model';
 
 const tz = 'Asia/Kolkata';
 // 10:15 IST on a school day.
@@ -130,4 +132,13 @@ describe('objectives and word of the day', () => {
     expect(wordOfTheDay('2026-10-10', words)).not.toBe(wordOfTheDay('2026-10-11', words));
     expect(words).toContain(wordOfTheDay('not a date', words));
   });
+});
+
+it('names every sky a child can see', () => {
+  expect([0, 1, 2, 3, 45, 61, 80, 73, 86, 95].map(code => skyFor(code))).toEqual(['Sunny', 'Sunny', 'Partly cloudy', 'Cloudy', 'Foggy', 'Rainy', 'Rainy', 'Snowy', 'Snowy', 'Stormy']);
+  expect(skyFor(0, true)).toBe('Clear night');
+});
+it('has a different daily word for over four months', () => {
+  expect(new Set(DAILY_WORDS).size).toBe(DAILY_WORDS.length);
+  expect(DAILY_WORDS.length).toBeGreaterThan(120);
 });

@@ -14,7 +14,7 @@ const fakeData = (overrides: Partial<ClassroomData> = {}): ClassroomData => ({
   refresh: noop, setSession: noop, saveMapping: noop, logout: async () => {}, ...overrides,
 });
 const allWidgets = { theme: 0, show: [], has: () => true, chooseTheme: noop, toggle: noop };
-const home = (props: Partial<Parameters<typeof HomeScreen>[0]>) => renderToStaticMarkup(<HomeScreen now={Date.now()} mapping={null} snapshot={null} studentMode={false} studio={allWidgets} data={fakeData()} preview={false} onPreview={noop} onStartLesson={noop} onConnection={noop} onTakeAttendance={noop} {...props} />);
+const home = (props: Partial<Parameters<typeof HomeScreen>[0]>) => renderToStaticMarkup(<HomeScreen now={Date.now()} mapping={null} snapshot={null} weather={null} studentMode={false} studio={allWidgets} data={fakeData()} preview={false} onPreview={noop} onStartLesson={noop} onConnection={noop} onTakeAttendance={noop} {...props} />);
 
 describe('Student Mode', () => {
   it('removes students, attendance and teacher-only notices but keeps the learning goal and public notices', () => {
@@ -29,6 +29,8 @@ describe('Student Mode', () => {
     expect(html).not.toContain('Birthday');
     expect(html).not.toContain('Templates');
     expect(html).not.toContain('Award star');
+    // The dictionary page leads on to the rest of the LMS.
+    expect(html).not.toContain('lms.jaihind.school/dictionary');
     expect(html).toContain('Class stars');
     expect(html).toContain('Today’s learning');
     expect(html).toContain('bring your favourite story');
@@ -41,6 +43,35 @@ describe('Student Mode', () => {
     for (const tile of ['Present', 'Absent', 'Late']) expect(html).toContain(`</b>${tile}<`);
     expect(html).toContain('Word of the day');
     expect(html).toContain('Start lesson');
+  });
+});
+
+describe('home cards', () => {
+  const now = Date.now();
+  it('lists who is absent, away and present, with the teachers', () => {
+    const sample = previewData('Grade 3', 'normal', now);
+    const [one, two, ...rest] = sample.snapshot.attendance.students;
+    const students = [{ ...one, status: 'late' as const }, { ...two, status: 'half_day' as const }, ...rest];
+    const photo = `/api/classroom/photo/${'a'.repeat(32)}`;
+    const html = home({ ...sample, snapshot: { ...sample.snapshot, teacherPhoto: photo, attendance: { ...sample.snapshot.attendance, students } } });
+    expect(html.indexOf('Absent · 2')).toBeGreaterThan(0);
+    expect(html.indexOf('Absent · 2')).toBeLessThan(html.indexOf('Leave or half day · 1'));
+    expect(html.indexOf('Leave or half day · 1')).toBeLessThan(html.indexOf('Present · 9'));
+    expect(html).toContain('Sample Student 1<small>Late</small>');
+    expect(html).toContain('Class teacher');
+    expect(html).toContain(photo);
+    expect(html).toContain('Mathematics teacher');
+    expect(html).toContain('Ravi (sample)');
+  });
+  it('names nobody before the register is marked', () => {
+    expect(home({ ...previewData('Grade 3', 'unmarked', now) })).not.toContain('Sample Student 5');
+  });
+  it('never shows an old reading as today’s weather', () => {
+    const { weather } = previewData('Grade 3', 'normal', now);
+    expect(home({ weather })).toContain('Partly cloudy 29°C');
+    const old = home({ weather: { ...weather, updatedAt: now - 26 * 3600000 } });
+    expect(old).toContain('Forecast unavailable');
+    expect(old).not.toContain('29°C');
   });
 });
 

@@ -76,9 +76,10 @@ export function useClassroomData(now: number) {
   useEffect(() => {
     if (!weatherReady) return;
     const abort = new AbortController();
-    const update = () => { void classroomRequest('weather', undefined, AbortSignal.any([abort.signal, AbortSignal.timeout(12000)])).then(w => { if (!abort.signal.aborted) setWeather(WeatherSchema.parse(w)); }).catch(() => { if (!abort.signal.aborted) setWeather(null); }); };
-    update(); const timer = setInterval(update, 20 * 60000);
-    return () => { abort.abort(); clearInterval(timer); };
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => { void classroomRequest('weather', undefined, AbortSignal.any([abort.signal, AbortSignal.timeout(12000)])).then(w => { if (abort.signal.aborted) return; setWeather(WeatherSchema.parse(w)); timer = setTimeout(update, 15 * 60000); }).catch(() => { if (abort.signal.aborted) return; setWeather(null); timer = setTimeout(update, 2 * 60000); }); };
+    update();
+    return () => { abort.abort(); clearTimeout(timer); };
   }, [weatherReady]);
   useEffect(() => {
     if (!snapshot || !mapping) return;

@@ -95,6 +95,28 @@ it('returns minimal class data with unmarked attendance and no ERP photo URLs', 
   expect(result.notices.map(n => n.public)).toEqual([false, true]);
   expect(JSON.stringify(result)).not.toMatch(/private phone|private number|private remarks|2018-09-28|Other class/);
 });
+it('shows every subject teacher when the ERP gives the class day, without ERP photo addresses', async () => {
+  const cookie = await login();
+  overrides['class-day'] = url => {
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ class_id: '3', section_id: '7', day: 'Monday' });
+    return ok({ data: [{ period: 1, label: 'Period 1', start_time: '09:00:00', end_time: '09:40:00', is_break: false, subject_name: 'Science', teacher_name: 'Other Teacher', teacher_photo: 'https://erp.jaihind.school/uploads/profile/other.jpg' }, { period: 2, label: 'Lunch', start_time: '09:40:00', end_time: '10:00:00', is_break: true, subject_name: null, teacher_name: null, teacher_photo: null }] });
+  };
+  const result = await (await request('snapshot', { mapping }, cookie)).json();
+  expect(SnapshotSchema.safeParse(result).success).toBe(true);
+  expect(result.timetable.complete).toBe(true);
+  expect(result.timetable.periods).toMatchObject([{ subject: 'Science', teacher: 'Other Teacher', kind: 'lesson', start: '09:00' }, { subject: 'Lunch', teacher: '', kind: 'lunch', teacherPhoto: null }]);
+  expect(result.timetable.periods[0].teacherPhoto).toMatch(/^\/api\/classroom\/photo\/[a-f0-9]{32}$/);
+  expect(result.timetable.periods[0].teacherPhoto).not.toBe(result.teacherPhoto);
+  expect(JSON.stringify(result)).not.toMatch(/erp\.jaihind\.school|uploads/);
+});
+it('stays signed in with an ERP that has no class day, and does not keep asking', async () => {
+  const cookie = await login(); const asked = () => upstream.mock.calls.filter(([u]) => u.searchParams.get('url') === 'teacher-app/class-day').length;
+  overrides['class-day'] = () => ({ status: 403, ok: false });
+  const result = await (await request('snapshot', { mapping }, cookie)).json();
+  expect(result.timetable).toMatchObject({ complete: false, periods: [{ subject: 'Maths', teacherPhoto: result.teacherPhoto }] });
+  expect((await request('snapshot', { mapping }, cookie)).status).toBe(200); expect(asked()).toBe(1);
+  time += 11 * 60_000; await request('snapshot', { mapping }, cookie); expect(asked()).toBe(2);
+});
 it('keeps attendance usable if an optional feed fails, but rejects expired tokens', async () => {
   const cookie = await login(); overrides.timetable = () => { throw new Error('offline'); };
   expect((await request('snapshot', { mapping }, cookie)).status).toBe(200);
