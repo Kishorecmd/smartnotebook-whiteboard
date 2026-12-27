@@ -1,0 +1,37 @@
+.wb-workspace .wb-ui .context-toolbar-popover[data-panel=shape] {
+  left:max(8px,env(safe-area-inset-left))!important;
+  right:max(8px,env(safe-area-inset-right))!important;
+  transform:none!important;margin-inline:auto;max-width:432px;width:auto;
+  padding:8px;border-radius:19px;touch-action:pan-y;
+}
+.shape-nav,.shape-border>div {display:flex;align-items:center;gap:5px}
+.shape-box :is(button,label) {display:flex;align-items:center;justify-content:center;flex:1;gap:5px;
+  border-radius:11px;background:#eeedff;color:#363473;font-size:13px;font-weight:650;
+  min-height:42px;cursor:pointer;min-width:0;touch-action:manipulation}
+.shape-box .context-toolbar-close {flex:none}
+.shape-box button:hover {background:#e1dfff}
+.shape-box button[aria-pressed=true] {background:#503dc9;color:white}
+.shape-box button:disabled {opacity:.45;cursor:default}
+.shape-grid,.shape-border {display:grid;gap:6px;margin-top:8px}
+.shape-grid {grid-template-columns:repeat(5,minmax(0,1fr))}
+.shape-grid button,.shape-grid label,.shape-border :is(button,label) {flex-direction:column;min-height:52px;font-size:12px;gap:3px}
+.shape-box i {display:block;width:15px;height:15px;border:1px solid #8889ad;border-radius:50%}
+.shape-grid i {width:28px;height:28px;border:1px solid #9597b4}
+.shape-box input[type=color] {width:32px;height:22px;padding:0;border:none;background:none;cursor:pointer}
+.shape-box label:focus-within {outline:2px solid #503dc9}
+.shape-border>div:last-child button {min-height:42px}
+@media(max-width:410px) {
+ .shape-grid {gap:4px}
+ .shape-grid button,.shape-grid label {font-size:10px;letter-spacing:-.25px}
+ .shape-nav button {font-size:12px}
+}
+@media(max-width:345px) {
+ .shape-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .shape-grid button {font-size:12px;min-height:45px}
+}
+@media(max-height:480px) and (min-width:600px) {
+ .wb-workspace .wb-ui .context-toolbar-popover[data-panel=shape] {max-width:650px;padding:5px}
+ .shape-grid {grid-template-columns:repeat(auto-fit,minmax(53px,1fr));gap:4px}
+ .shape-grid button,.shape-grid label {font-size:10px}
+ .shape-border {grid-template-columns:1fr 1fr}
+}
