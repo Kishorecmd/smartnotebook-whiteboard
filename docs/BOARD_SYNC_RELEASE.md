@@ -12,7 +12,7 @@ Written and last updated 27 December 2026. Commands are for PowerShell.
 
 | Site | Live commit | What it brought |
 |---|---|---|
-| Whiteboard | 40fbca6 on `main` | Pull requests 2 to 15, listed below |
+| Whiteboard | The merge of pull request 19 on `main` | Pull requests 2 to 19, listed below |
 | ERP | 1922ffac on `clean-main` | `teacher-app/class-day`: a class's whole day with each subject teacher's name and photo, for its class teacher only |
 | LMS | Not changed by this work | The word of the day reads its public picture dictionary |
 
@@ -41,6 +41,10 @@ What teachers and families got on the whiteboard:
 - **Pull request 13** (41bf632): a smoother Crayon, with **Soft**, **Classic** and **Heavy** beside its colours.
 - **Pull request 14** (ef4c47f): a smaller Shapes panel with **Shapes**, **Fill** and **Border** tabs, and a smoother Fountain Pen.
 - **Pull request 15** (40fbca6): the Calligraphy pen makes thick and thin strokes by itself, for finger, mouse and stylus.
+- **Pull request 16** (7bffdea): a test and these documents. Teachers see no change.
+- **Pull request 17** (74b8675): with the Magic Pen, a circle opens a spotlight and a box opens a magnifier.
+- **Pull request 18** (48a0e69): Maths tools. Compare two fractions, choose the range of a number line, more 2D and 3D shapes, and better graph paper, ruler and protractor.
+- **Pull request 19**: the Magic Pen's circle or box works only after holding still, so a large O or 0 no longer vanishes. Changing the page closes the spotlight and magnifier.
 
 After signing in, the school reported that the teacher photos and student names all show.
 
@@ -69,7 +73,7 @@ After signing in, the school reported that the teacher photos and student names 
 - [ ] hPanel, LMS and whiteboard apps: write down whether **Auto-deployment** is on. It normally is, and then merging a pull request into `main` **is** releasing.
       LMS: on / off  Whiteboard: **on** (each merge on 27 December went live by itself in one to two minutes)
 - [ ] hPanel, LMS and whiteboard apps, **Deployments**: write down the commit in the row marked **Current**. This is the version to go back to.
-      LMS: ____________  Whiteboard: 40fbca6 on 27 December, unless something newer is live
+      LMS: ____________  Whiteboard: pull request 19 on 27 December, unless something newer is live
 - [x] My boards is off on the whiteboard: `/api/health` shows `"myBoards":false`.
 - [ ] Teachers know the whiteboard looks different, and the admissions team knows where the presentation is.
 
@@ -171,7 +175,7 @@ curl.exe -s -o NUL -w "%{http_code}" -X POST "https://lms.jaihind.school/api/whi
 ## 3. Whiteboard, with My boards off: done on 27 December 2026
 
 - [x] [Pull request 2](https://github.com/Kishorecmd/smartnotebook-whiteboard/pull/2), [3](https://github.com/Kishorecmd/smartnotebook-whiteboard/pull/3) and [4](https://github.com/Kishorecmd/smartnotebook-whiteboard/pull/4) are merged into `main` and live. The live site serves the new version.
-- [x] Pull requests 5 to 15 followed on the same day and are live too.
+- [x] Pull requests 5 to 19 followed on the same day and are live too.
 
 **For any later whiteboard change:** merging into `main` puts it live by itself. Each deployment restarts the app and signs teachers out of the classroom screen, so merge outside lessons.
 
@@ -195,7 +199,10 @@ curl.exe -s https://whiteboard.jaihind.school/api/health
 
 **Way back:** see "The way back for the LMS and whiteboard" in step 0, and undo only the pull request that caused the problem. Boards saved on devices stay there.
 
-- **Some need others undone first**, or GitHub reports a conflict or the new build fails. Tried on a copy on 27 December: 4, 5, 8, 9, 10, 11 and 15 can each be undone alone. **12 to 15** build on each other: undo 15 first, then 14, 13 and 12, and stop at the one you need. For **7**, undo 15, 14, 13, 12, 10, then 7. If 10 is left in, the new build fails and GitHub does not warn about it. For **6**, undo 10, then 9, then 6. For **3**, undo 10, 9, 6, then 3.
+- **Some need others undone first**, or GitHub reports a conflict or the new build fails. Tried on a copy on 27 December: 8, 9, 10, 11, 15, 16, 18 and 19 can each be undone alone. For **4**, undo 18, then 4. **5** changes these two documents as well: keep their newer version when GitHub reports a conflict. For **17**, undo 19, then 17. For **12, 13 or 14**, undo 19, 17 and 15 first, then 14, 13 and 12, and stop at the one you need. For **7**, undo 19, 18, 17, 15, 14, 13, 12, 10, then 7. If 10 is left in, the new build fails and GitHub does not warn about it. For **6**, undo 10, then 9, then 6. For **3**, undo 10, 9, 6, then 3.
+- Undo **19**: large letters written with the Magic Pen vanish again. Better: choose **Ink** in its **Settings** until it is repaired.
+- Undo **18**: the Maths tools go back to their earlier form.
+- Undo **17**: the Magic Pen only writes, unless **Spotlight** or **Magnifier** is chosen in its **Settings**.
 - Undo **15**: the earlier Calligraphy pen returns.
 - Undo **14**: the larger Shapes panel and the earlier Fountain Pen return.
 - Undo **13**: the earlier Crayon returns, and its textures move back under **Settings**.
@@ -209,7 +216,7 @@ curl.exe -s https://whiteboard.jaihind.school/api/health
 - Undo **5**: the admissions page offers "Older students" again, without saying that classes stop at Grade 5.
 - Undo **4**: the Daily learning page goes, and moving pictures stand still.
 - Undo **3**: the home page goes back to the earlier word, weather and attendance cards. The ERP change can stay: nothing else uses it.
-- Undo **2** only as a last step, and undo 15 down to 3 first, newest first. This takes away the admissions presentation, and older TVs go blank again. The version from before it is probably no longer in hPanel's list, because more than two deployments followed.
+- Undo **2** only as a last step, and undo 19 down to 3 first, newest first. This takes away the admissions presentation, and older TVs go blank again. The version from before it is probably no longer in hPanel's list, because more than two deployments followed.
 
 This is a good place to stop for a few days while teachers get used to the new design.
 
