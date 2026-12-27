@@ -66,3 +66,60 @@
 @media(max-width:450px) { .tt-overlay-content{padding:12px}.tt-overlay-content .text-8xl{font-size:76px}.tt-overlay-content .grid-cols-4 button{padding:12px 8px} }
 @media(max-width:450px) { .tt-dialog .tt-categories{display:none}.tt-mobile-category{display:flex;align-items:center;gap:12px;padding:12px 14px 0;font-size:12px;color:#61755b}.tt-mobile-category select{flex:1;min-width:0;background:#edf3e7;border:1px solid #d7e2cd;border-radius:10px;color:#34543c;font-size:12px;padding:10px}.tt-mobile-category select:focus-visible{outline:3px solid #91b77e;outline-offset:2px} }
 @media(prefers-reduced-motion:reduce) { .tt-card{transition:none} }
+
+/* EduPlay tool chooser */
+html .tt-dialog.tt-dialog { width:min(1290px,calc(100vw / var(--ui-scale,1) - 26px));background:#f5f6ff;color:#19274e;border-color:#dddff7 }
+.tt-dialog::backdrop {background:#19183570}
+.tt-dialog .tt-header {background:white;border-color:#e2e4f5;padding:13px 20px}
+.tt-header h2 {font-weight:800;line-height:1.15}
+.tt-header p,.tt-dialog .tt-description,.tt-dialog .tt-results-heading span,.tt-dialog .tt-empty {color:#526181}
+.tt-dialog .tt-heading-icon,.tt-dialog .tt-empty button {background:#553ed1}
+.tt-dialog .tt-close,.tt-dialog .tt-mode,.tt-dialog .tt-mobile-category select {color:#443299;background:#eeebff;border-color:#dad4fe}
+.tt-dialog .tt-categories {background:white;border-color:#e2e4f5;padding:12px;width:196px}
+.tt-dialog [data-category] {--tool-ink:#5b39c6;--tool-tint:#ede6ff}
+.tt-dialog [data-category=MATHEMATICS] {--tool-ink:#155ec0;--tool-tint:#deefff}
+.tt-dialog [data-category=CLASSROOM] {--tool-ink:#057561;--tool-tint:#d1f6e8}
+.tt-dialog [data-category=SCIENCE] {--tool-ink:#41700c;--tool-tint:#e7f7ce}
+.tt-dialog [data-category=PRESENTATION],.tt-dialog [data-category=FAVORITES] {--tool-ink:#a04b05;--tool-tint:#ffedcb}
+.tt-dialog [data-category=GAMES] {--tool-ink:#b12b67;--tool-tint:#ffe3ef}
+.tt-dialog [data-category=DRAWING] {--tool-ink:#b44030;--tool-tint:#ffdfd9}
+.tt-dialog .tt-categories button {color:#394466;font-size:13px;font-weight:650;min-height:42px;padding:9px;gap:8px}
+.tt-dialog .tt-categories button svg {color:var(--tool-ink)}
+.tt-dialog .tt-categories button small {color:inherit;font-size:11px}
+.tt-dialog .tt-categories button:hover {background:var(--tool-tint)}
+.tt-dialog .tt-categories [aria-pressed=true] {background:var(--tool-ink);color:white}
+.tt-dialog .tt-categories [aria-pressed=true] svg {color:white}
+.tt-dialog .tt-content {background:transparent}
+.tt-dialog .tt-search-row {padding:14px 18px 0}
+.tt-controls,.tt-mode {display:flex;align-items:center;gap:10px}
+.tt-mode {border:1px solid;cursor:pointer;padding:0 13px;height:46px;border-radius:13px;font-size:13px;font-weight:700}
+.tt-dialog .tt-search {flex:1;min-width:0;background:white;border-color:#d6dbef;color:#526181}
+.tt-dialog .tt-search input {color:#19274e;font-size:14px;outline:none}
+.tt-dialog .tt-search:focus-within {border-color:#775be0;box-shadow:0 0 0 3px #7455e51a}
+.tt-dialog button:focus-visible {outline-color:#8061ec}
+.tt-dialog .tt-results-heading {padding:12px 2px}
+.tt-dialog .tt-results {padding:3px 18px 18px}
+.tt-dialog .tt-card {border-color:#dfe3f5;box-shadow:0 4px 10px #31306c08}
+.tt-dialog .tt-card:hover {border-color:var(--tool-ink)}
+.tt-dialog .tt-launch {padding:13px}
+.tt-dialog .tt-card-icon {margin-bottom:9px;width:44px;height:44px}
+.tt-dialog .tt-launch strong {font-size:15px;font-weight:750}
+.tt-dialog .tt-description {font-size:13px;line-height:1.38;margin:4px 0 12px}
+.tt-dialog .tt-card-action {background:var(--tool-tint);color:var(--tool-ink);width:100%;border-radius:10px;justify-content:center;padding:8px;font-size:12px;font-weight:700}
+.tt-dialog .tt-favorite {color:#687396;width:42px;height:42px;right:6px;top:6px}
+.tt-dialog .tt-favorite:is(:hover,[aria-pressed=true]) {color:#ae6000;background:#fff2cf}
+.tt-dialog .tt-empty h3 {color:#19274e}
+.tt-dialog [data-compact=true] .tt-grid {grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr));gap:9px}
+.tt-dialog [data-compact=true] .tt-launch {flex-direction:row;align-items:center;padding:8px 47px 8px 8px;gap:9px;min-height:58px}
+.tt-dialog [data-compact=true] .tt-launch strong {font-size:13px}
+.tt-dialog [data-compact=true] .tt-card-icon {width:36px;height:36px;flex:none;margin:0;border-radius:11px}
+.tt-dialog [data-compact=true] .tt-card-icon svg {width:22px}
+.tt-dialog [data-compact=true] :is(.tt-description,.tt-card-action) {display:none}
+@media(max-width:800px){
+ .tt-dialog .tt-categories {width:100%;padding:8px}
+ .tt-dialog .tt-categories button {font-size:12px;min-height:37px}
+ .tt-dialog .tt-search-row {padding:10px 10px 0}
+ .tt-dialog .tt-results {padding:3px 10px 12px}
+ .tt-dialog .tt-mode {font-size:12px;padding:0 7px;gap:4px}
+}
+@media(max-width:460px){.tt-dialog .tt-grid {grid-template-columns:1fr}.tt-dialog .tt-header p {display:none}}

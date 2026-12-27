@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Search, Star, Clock, Target, Beaker, Brush, Users, Presentation, Gamepad2, Wrench, GraduationCap, ArrowUpRight, Check } from 'lucide-react';
+import { X, Search, LayoutGrid, List, Star, Clock, Target, Beaker, Brush, Users, Presentation, Gamepad2, Wrench, GraduationCap, ArrowUpRight, Check } from 'lucide-react';
 import { useWhiteboardStore } from '../store';
 import { TeachingToolRegistry } from './TeachingToolRegistry';
 import { launchTeachingTool } from './launch';
@@ -24,6 +24,7 @@ const actions = { 'pointer-tool': 'Use on board', 'overlay-ui': 'Open tool', 'ca
 export const TeachingToolsPanel: React.FC = () => {
   const { isTeachingPanelOpen, setTeachingPanelOpen, activeOverlayTools,
     favoriteTools, recentTools, toggleFavoriteTool } = useWhiteboardStore();
+  const [compact, setCompact] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<Category>('ALL');
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -56,29 +57,31 @@ export const TeachingToolsPanel: React.FC = () => {
       onCancel={event => { event.preventDefault(); setTeachingPanelOpen(false); }}
       onClick={event => { if (event.target === event.currentTarget) setTeachingPanelOpen(false); }}
       onKeyDown={event => event.stopPropagation()}>
-      <div className="tt-shell">
+      <div className="tt-shell" data-compact={compact}>
         <header className="tt-header">
           <div className="tt-heading-icon"><GraduationCap size={26} /></div>
-          <div><p className="tt-eyebrow">YOUR CLASSROOM COMPANION</p><h2 id="teaching-title">Teaching tools</h2><p>Small tools for big learning moments.</p></div>
+          <div><h2 id="teaching-title">Teaching tools</h2><p>Star a tool to keep it in Favorites.</p></div>
           <button className="tt-close" aria-label="Close teaching tools" onClick={() => setTeachingPanelOpen(false)}><X size={22} /></button>
         </header>
         <div className="tt-body">
           <label className="tt-mobile-category">Browse
-            <select aria-label="Teaching tool category" value={activeCategory} onChange={event => setActiveCategory(event.target.value as Category)}>
+            <select aria-label="Teaching tool category" value={activeCategory} onChange={event => { setSearchQuery(''); setActiveCategory(event.target.value as Category); }}>
               {categories.map(category => <option key={category.id} value={category.id}>{category.label} ({inCategory(category.id).length})</option>)}
             </select>
           </label>
           <nav className="tt-categories" aria-label="Teaching tool categories">
             {categories.map(category => <button key={category.id} aria-pressed={activeCategory === category.id}
-              onClick={() => setActiveCategory(category.id)}><category.icon size={18} /><span>{category.label}</span><small>{inCategory(category.id).length}</small></button>)}
-            <p className="tt-sidebar-note"><Star size={17} />Star the tools you use most to find them in Favorites.</p>
+              data-category={category.id} onClick={() => { setSearchQuery(''); setActiveCategory(category.id); }}><category.icon size={18} /><span>{category.label}</span><small>{inCategory(category.id).length}</small></button>)}
           </nav>
           <section className="tt-content">
             <div className="tt-search-row">
-              <div className="tt-search"><Search size={20} /><input autoFocus type="search" aria-label="Search teaching tools"
+              <div className="tt-controls"><div className="tt-search"><Search size={20} /><input autoFocus type="search" aria-label="Search teaching tools"
                 placeholder="Find a tool, like timer or ruler…" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />
                 {searchQuery && <button aria-label="Clear search" onClick={() => setSearchQuery('')}><X size={17} /></button>}
               </div>
+              <button className="tt-mode" aria-label="Compact view" aria-pressed={compact} onClick={() => setCompact(!compact)}>
+                {compact ? <LayoutGrid size={19} /> : <List size={19} />}{compact ? 'Cards' : 'Compact'}
+              </button></div>
               <div className="tt-results-heading"><h3>{categoryLabel}</h3><span role="status">{filteredTools.length} {filteredTools.length === 1 ? 'tool' : 'tools'}</span></div>
             </div>
             <div className="tt-results" ref={resultsRef}>
@@ -104,7 +107,6 @@ export const TeachingToolsPanel: React.FC = () => {
                 <button onClick={resetFilters}>Browse all tools</button>
               </div>}
             </div>
-            <footer className="tt-footer"><span>Choose a tool to use it on your whiteboard.</span><span>Esc to close</span></footer>
           </section>
         </div>
       </div>

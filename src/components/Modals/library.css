@@ -1,0 +1,47 @@
+.lesson-library {
+  position:relative;display:flex;flex-direction:column;width:min(1250px,100%);height:min(850px,calc(100dvh / var(--ui-scale,1) - 48px));
+  border-radius:24px;background:#f5f6ff;color:#20294c;box-shadow:0 24px 90px #17104240;
+}
+.lesson-library :is(header,nav,button,.ll-toolbar,label,.ll-cover,small,.ll-actions) {display:flex;align-items:center;gap:8px}
+.lesson-library header {background:white;padding:12px 18px;border-bottom:1px solid #e1e4f7;gap:12px;border-radius:24px 24px 0 0}
+.lesson-library h2 {font-size:22px;font-weight:800;letter-spacing:-.6px;margin-right:auto}
+.lesson-library .ll-mark,.ll-cover span {display:grid;place-items:center;background:#5742d6;color:white;border-radius:14px;width:44px;height:44px}
+.lesson-library button,.lesson-library select,.ll-toolbar label,.lesson-library input {font-size:14px;min-height:42px;border-radius:12px}
+.lesson-library button {justify-content:center;cursor:pointer;font-weight:700;padding:0 12px}
+.lesson-library nav {background:#f2f2ff;padding:4px;border-radius:15px}
+.lesson-library nav [aria-pressed=true],.lesson-library .ll-save,.lesson-library .ll-reset {background:#543ecd;color:white}
+.lesson-library .ll-reset {margin:12px auto}
+.lesson-library button:hover {filter:brightness(.94);box-shadow:0 2px 8px #35387718}
+.lesson-library button:focus-visible,.lesson-library label:focus-within,.lesson-library select:focus-visible {outline:3px solid #9982fa;outline-offset:1px}
+.ll-toolbar {padding:12px 18px}
+.ll-toolbar label {flex:1;min-width:0;color:#656a93}
+.ll-toolbar input {flex:1;min-width:0;outline:none;color:#21274c}
+.ll-toolbar label,.ll-toolbar select {background:white;border:1px solid #dbdef0;padding:0 12px;font-weight:600}
+.ll-results {padding:2px 18px 18px;overflow:auto;min-height:0}
+.ll-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(252px,100%),1fr));gap:14px}
+.ll-grid article {padding:11px;display:flex;flex-direction:column;--accent:#6146c9;--tint:#ebe5ff;overflow-wrap:anywhere}
+.ll-grid [data-tone=sky] {--accent:#1666ba;--tint:#daeeff}
+.ll-grid [data-tone=rose] {--accent:#b13060;--tint:#ffe1ee}
+.ll-grid [data-tone=sun] {--accent:#a5480e;--tint:#ffedbf}
+.ll-grid [data-tone=mint] {--accent:#08775f;--tint:#cdf6e4}
+.ll-cover {padding:10px;background:radial-gradient(circle at 89% 0,#ffffff80 29px,transparent 30px),var(--tint);color:var(--accent);border-radius:13px;font-size:13px}
+.ll-cover span {background:white;color:var(--accent);box-shadow:0 3px 4px #2d276418;transform:rotate(-6deg);flex:none}
+.ll-cover small {margin-left:auto;font-weight:700;gap:4px;font-size:12px;white-space:nowrap}
+.ll-grid h3 {font-size:16px;line-height:1.25;font-weight:800;margin:11px 3px 5px;letter-spacing:-.35px}
+.ll-grid p {font-size:13px;line-height:1.4;color:#515b79;margin:0 3px 12px;flex:1}
+.ll-actions button:last-child {background:var(--accent);color:white;flex:1}
+.lesson-library .ll-results article,.lesson-library .ll-results .grid.p-4,.lesson-library [role=alertdialog] {border-radius:19px;background:white!important;border:1px solid #dfe2f6!important;box-shadow:0 5px 12px #3234620b}
+.lesson-library .ll-results :is(input,select),.lesson-library [role=alertdialog] {color:#20294c!important;background:white!important}
+.lesson-library.lesson-library :is(.text-slate-500,.text-slate-400,.text-slate-300) {color:#515b79!important}
+.lesson-library.lesson-library :is(h3,.text-slate-100) {color:#20294c!important}
+.lesson-library.lesson-library button.text-white {background:#543ecd!important;color:white!important}
+@media(max-width:850px){
+ .lesson-library header,.ll-toolbar {flex-wrap:wrap;padding:9px}
+ .lesson-library nav {order:3;width:100%;gap:0}
+ .lesson-library nav button {flex:1;padding:0 3px;font-size:12px}
+ .ll-toolbar label {flex-basis:100%}
+ .ll-toolbar select,.lesson-library .ll-save {flex:1;min-width:0;font-size:12px;padding:0 5px}
+ .ll-results {padding:0 9px 12px}
+}
+@media(max-width:450px){.lesson-library nav svg{display:none}.lesson-library h2{font-size:18px}}
+@media(max-height:500px){.lesson-library .ll-results{overflow:visible}.lesson-library{display:block}}
