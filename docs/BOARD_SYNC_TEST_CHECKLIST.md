@@ -146,7 +146,7 @@ You need:
 
 - [ ] Delete the test boards, and sign out on the TV and tablet.
 - [ ] **All passed:** leave the feature on and tell teachers.
-- [ ] **Something failed:** sign out on every shared screen first, then remove `MY_BOARDS_ENABLED` and restart the whiteboard server. Boards in accounts stay stored in the ERP.
+- [ ] **Something failed:** sign out on every shared screen first, then delete `MY_BOARDS_ENABLED` in hPanel (**Environment variables**) and save. The feature disappears when the new build is live. Boards in accounts stay stored in the ERP.
 
 **Problems found** (step number, device, what happened, photo of the screen):
 

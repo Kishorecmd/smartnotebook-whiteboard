@@ -13,7 +13,7 @@ The whiteboard now goes live from `easier-with-admissions`, **not** from `board-
 | Site | From | Also goes live with it |
 |---|---|---|
 | ERP | `release/my-boards`: fbbe97ac and 6d5c9155, plus merge commits that only bring in what is already live | Nothing else, if step 1 is followed |
-| LMS | `board-sync` into `main` | Anything on `main` not yet deployed. The newest is 11e3e04 (phonics songs and stories) |
+| LMS | `board-sync` into `main` | Anything on `main` not yet deployed. Phonics songs and stories are still being added there, so look at the list on the day |
 | Whiteboard | `easier-with-admissions` into `main` | **Everything in the list below, for every teacher at once, even with My boards off** |
 
 What teachers and families get from the whiteboard step:
@@ -30,9 +30,12 @@ What teachers and families get from the whiteboard step:
 - [ ] The tests on GitHub are green for the LMS `board-sync` branch and the whiteboard `easier-with-admissions` branch (Actions tab).
 - [ ] Part 1 of BOARD_SYNC_TEST_CHECKLIST.md passes on a real TV, tablet and phone. It needs no sign-in, so it can be done before anything is live (see below).
 - [ ] The school has checked what the admissions presentation tells families, by reading and listening to it: at most 20 pupils in a class, school hours (Monday to Friday 9:00 am to 3:30 pm, Saturday 9:00 am to 1:30 pm), GPS-tracked buses with attendants, controlled entry and CCTV, the parent app, and Jolly Phonics and Cambridge Primary. The words are in `src/admissions/`.
-- [ ] hPanel: there is a database backup from today, and enough free disk space. The allowance is 500 MB per teacher, and 14 nightly zips also hold these boards.
-- [ ] hPanel, LMS and whiteboard apps: write down whether a push to `main` deploys by itself. If it does, merging **is** releasing.
-- [ ] hPanel, LMS and whiteboard apps: write down the live commit of each. This is the way back.
+- [ ] hPanel, ERP website, **Files > Backups**: make a manual backup on the day, a few hours before starting, and download the ERP database. It can take an hour. Only one is allowed every 24 hours, and none for 2 hours after any other backup. Do not press Restore: it overwrites live data.
+- [ ] hPanel, **Resources Usage**: disk and files (inodes) are both **below 80%**. Above that, Hostinger keeps no earlier version of the LMS and whiteboard to go back to. Disk: ____%  Files: ____%
+      My boards also needs room to grow: up to 500 MB per teacher, and 14 nightly zips also hold these boards.
+- [ ] hPanel, LMS and whiteboard apps: write down whether **Auto-deployment** is on. It normally is, and then merging a pull request into `main` **is** releasing.
+      LMS: on / off  Whiteboard: on / off
+- [ ] hPanel, LMS and whiteboard apps, **Deployments**: write down the commit in the row marked **Current**. This is the version to go back to.
       LMS: ____________  Whiteboard: ____________
 - [ ] `MY_BOARDS_ENABLED` is **not** set on the whiteboard app.
 - [ ] Teachers know the whiteboard will look different, and the admissions team knows where the presentation is.
@@ -49,6 +52,18 @@ npm run preview -- --host --port 3222
 ```
 
 It prints a **Network** address. Type that address into the browser of the TV, tablet or phone. If Windows asks, allow private networks only. If the device cannot connect, the Wi-Fi may keep devices apart. Press Ctrl+C when finished. Signing in, live class details and AI handwriting do not work this way, and boards made there stay at that address.
+
+### The way back for the LMS and whiteboard
+
+This follows Hostinger's help pages (read 27 December 2026). It has not been tried on our account.
+
+1. In hPanel, open the app's **Deployments** and click **Roll back**. Choose the deployment with the commit written down above, and confirm. It takes a few seconds.
+2. Then undo the merge on GitHub: open the merged pull request, press **Revert**, and merge the new pull request it makes. Without this, the next update puts the problem back.
+
+- **Do not use Redeploy to go back.** It always builds the newest code on `main`.
+- Hostinger keeps only the **last two** earlier deployments. Every merge, Redeploy or saved setting makes a new one, so check that the old commit is still listed before each step.
+- If it is no longer listed, do step 2 alone. The old version is live again when that build finishes. If Auto-deployment is off, press Redeploy after merging the revert.
+- **Roll back** returns the whole app to that moment, so other work that went live in the same build goes back too. It returns when the revert build is live.
 
 ## 1. ERP
 
@@ -104,8 +119,9 @@ The tables and saved boards stay, and do no harm.
 
 ## 2. LMS
 
-- [ ] Open the pull request `board-sync` into `main`, check it, and merge.
-- [ ] If the app does not deploy by itself, press Redeploy in hPanel. No settings change.
+- [ ] Open [LMS pull request 66](https://github.com/Kishorecmd/jaihind-lms/pull/66) (`board-sync` into `main`), check it, and merge.
+- [ ] If Auto-deployment is off, press **Redeploy** in hPanel. No settings change.
+- [ ] In **Deployments**, the new build is **Completed** and marked **Current**. If the build failed, the old version stays live: stop here.
 
 **Check:**
 
@@ -117,12 +133,13 @@ curl.exe -s -o NUL -w "%{http_code}" -X POST "https://lms.jaihind.school/api/whi
 - [ ] In a private window, `https://lms.jaihind.school/auth/whiteboard?for=boards` leads to the ERP sign-in page.
 - [ ] A teacher and a parent can sign in as usual, and a lesson whiteboard opens and saves.
 
-**Way back:** redeploy the commit written down in step 0, or revert the merge on GitHub.
+**Way back:** see "The way back for the LMS and whiteboard" in step 0.
 
 ## 3. Whiteboard, with My boards off
 
-- [ ] Open the pull request `easier-with-admissions` into `main`. It includes `board-sync`, `easier-whiteboard` and `admissions-presentation`, so one merge is enough: do not merge those as well. Merge, and redeploy if needed.
-- [ ] A restart signs teachers out of the classroom screen, so do this outside lessons.
+- [ ] Open [whiteboard pull request 2](https://github.com/Kishorecmd/smartnotebook-whiteboard/pull/2) (`easier-with-admissions` into `main`). It includes `board-sync`, `easier-whiteboard` and `admissions-presentation`, so one merge is enough: do not merge those as well. Merge, and press **Redeploy** if Auto-deployment is off.
+- [ ] In **Deployments**, the new build is **Completed** and marked **Current**. If the build failed, the old version stays live: stop here.
+- [ ] Every new deployment restarts the app and signs teachers out of the classroom screen, so do this outside lessons.
 
 **Check:**
 
@@ -137,13 +154,13 @@ curl.exe -s https://whiteboard.jaihind.school/api/health
 - [ ] The oldest classroom TV shows the board, not a blank page. If it is blank, reload it twice: the old version may still be stored on the TV.
 - [ ] A PDF brought in with **Import as Slides** is completely visible.
 
-**Way back:** redeploy the commit written down in step 0. Boards saved on devices stay there. This also takes away the admissions presentation, and older TVs go blank again.
+**Way back:** see "The way back for the LMS and whiteboard" in step 0. Boards saved on devices stay there. This also takes away the admissions presentation, and older TVs go blank again.
 
 This is a good place to stop for a few days while teachers get used to the new design.
 
 ## 4. Switch on My boards
 
-- [ ] Testers are ready. In hPanel, whiteboard app, add `MY_BOARDS_ENABLED` = `1` and restart.
+- [ ] Testers are ready. In hPanel, whiteboard app, open **Environment variables**, add `MY_BOARDS_ENABLED` = `1` and save. Saving redeploys the app, so wait until the new build is marked **Current**. It also uses up one of the two kept versions.
 - [ ] `/api/health` shows `"myBoards":true`.
 
 **First three checks, before the full checklist:**
@@ -156,8 +173,9 @@ Then do part 2 of the checklist.
 
 **Way back, fastest first:**
 1. Sign out on every shared screen, so no teacher's boards are left on it.
-2. Remove `MY_BOARDS_ENABLED` and restart. The feature disappears at once, and boards on devices work as before.
-3. Boards in accounts stay stored in the ERP and return when it is switched on again.
+2. In **Environment variables**, delete `MY_BOARDS_ENABLED` and save. The feature disappears when the new build is live, which takes some minutes. Boards on devices work as before.
+3. **If it cannot wait some minutes**, such as when someone sees another teacher's boards: use **Roll back** to the version from before step 3, if it is still listed. That version does not have My boards at all. Then do point 2 as well.
+4. Boards in accounts stay stored in the ERP and return when it is switched on again.
 
 If only the large save fails, switch off and raise `post_max_size` to 64M in hPanel > PHP configuration, then try again.
 
