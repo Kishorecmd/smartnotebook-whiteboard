@@ -213,7 +213,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = templateDocument.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint

@@ -42,7 +42,7 @@ export default defineConfig({
         // The HTML shell is deliberately absent: precaching it serves a document
         // that keeps naming the hashed bundles of whichever build installed it,
         // and those 404 once a later deploy replaces them.
-        globPatterns: ['**/*.{js,css,ico,png,svg,woff2,ttf,wasm,worker.mjs}'],
+        globPatterns: ['**/*.{js,css,ico,png,svg,woff2,ttf,wasm,worker.mjs}', 'assets/*.webp'],
         maximumFileSizeToCacheInBytes: 5000000,
         cleanupOutdatedCaches: true,
         // vite-plugin-pwa otherwise registers a cache-first NavigationRoute

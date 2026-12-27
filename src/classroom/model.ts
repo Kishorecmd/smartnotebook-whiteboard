@@ -30,19 +30,41 @@ export function makeWidget(kind: WidgetKind, index = 0): ClassroomWidget {
   if (kind === 'spinner') Object.assign(data, { options: '1\n2\n3\n4\n5\n6', result: '', turn: 0 });
   return { id: id(), kind, x: 0.06 + (index % 3) * 0.29, y: 0.13 + (Math.floor(index / 3) % 5) * 0.08, width: kind === 'text' ? 390 : kind === 'sound' ? 340 : 300, height: kind === 'text' ? 380 : kind === 'sound' ? 480 : kind === 'clock' ? 390 : kind === 'timer' ? 350 : kind === 'spinner' ? 420 : 300, data };
 }
-export function makeScreen(template: 'welcome' | 'focus' | 'teams' | 'blank' = 'blank'): ClassroomScreen {
-  const screen: ClassroomScreen = { id: id(), title: { welcome: 'Morning welcome', focus: 'Quiet focus', teams: 'Team challenge', blank: 'Untitled screen' }[template], background: 'meadow', widgets: [] };
+export type ScreenTemplate = 'welcome' | 'focus' | 'blank' | keyof typeof activityScreens;
+/** Ready-made activities: a note with the steps, and the two widgets the class needs for them. */
+const activityScreens = {
+  circle: { title: 'Morning circle', background: 'lavender', heading: 'Good morning, class!', text: 'Greet your partner.\n\nLook at the clock. What time is it?\n\nTell your partner one thing you want to learn today.', widgets: [['clock', {}], ['symbols', { mode: 'pairs' }]] },
+  sounds: { title: 'Phonics • Spin a sound', background: 'sunrise', heading: 'Spin and say', text: 'Spin the wheel.\nSay the sound.\nName a word that starts with it.\n\nTake turns until the timer rings.', widgets: [['spinner', { options: 's\na\nt\ni\np\nn' }], ['timer', { duration: 180, remaining: 180 }]] },
+  ten: { title: 'Maths • Make ten', background: 'meadow', heading: 'What makes ten?', text: 'Roll one die.\nSay the number.\nHow many more make ten?\n\nEarn a point for each correct answer.', widgets: [['dice', {}], ['score', { nameA: 'Topaz Tiger', nameB: 'Sapphire Shark' }]] },
+  teams: { title: 'Team challenge', background: 'lavender', heading: 'Act it out', text: 'Spin the wheel.\nAct out the action without speaking.\n\nThe other team earns a point if they guess the action.', widgets: [['spinner', { options: 'jump\nswim\nread\nclap\ndance\nsleep' }], ['score', { nameA: 'Emerald Eagle', nameB: 'Diamond Dragon' }]] },
+  exit: { title: 'Exit ticket', background: 'paper', heading: 'Before we go', text: 'Draw one thing you learnt.\n\nWrite one question you still have.\n\nShare your picture when the timer rings.', widgets: [['timer', { duration: 180, remaining: 180 }], ['symbols', { mode: 'quiet' }]] },
+} satisfies Record<string, { title: string; background: ClassroomScreen['background']; heading: string; text: string; widgets: [WidgetKind, ClassroomWidget['data']][] }>;
+function makeActivity(template: keyof typeof activityScreens): ClassroomScreen {
+  const { title, background, heading, text, widgets } = activityScreens[template];
+  const parts = [['text', { heading, text }], ...widgets] as [WidgetKind, ClassroomWidget['data']][];
+  return { id: id(), title, background, widgets: parts.map(([kind, data], i) => {
+    const widget = makeWidget(kind);
+    return { ...widget, x: [0.012, 0.371, 0.687][i], y: 0.045, width: i ? 342 : 395, height: kind === 'spinner' ? 480 : 416, data: { ...widget.data, ...data } };
+  }) };
+}
+export function makeScreen(template: ScreenTemplate = 'blank'): ClassroomScreen {
+  if (template !== 'welcome' && template !== 'focus' && template !== 'blank') return makeActivity(template);
+  const screen: ClassroomScreen = { id: id(), title: { welcome: 'Morning welcome', focus: 'Quiet focus', blank: 'Untitled screen' }[template], background: 'meadow', widgets: [] };
   if (template === 'blank') return screen;
   const note = makeWidget('text'); note.x = 0.03; note.y = 0.14;
   note.data = template === 'welcome' ? { heading: 'Good morning, class!', text: 'A fresh start. A curious mind.\n\n01   Settle in and get comfortable.\n02   Get your notebook ready.\n03   Let’s discover something new.' }
-    : template === 'focus' ? { heading: 'A little time to focus.', text: 'Read the question carefully.\nThink it through on your own.\nWrite down your ideas.\n\nYou’ve got this.' }
-    : { heading: 'Better together.', text: 'Listen to every idea.\nMake sure everyone has a role.\nBe kind. Be curious.\n\nWhat can your team discover?' };
+    : { heading: 'A little time to focus.', text: 'Read the question carefully.\nThink it through on your own.\nWrite down your ideas.\n\nYou’ve got this.' };
   const timer = makeWidget('timer'); timer.x = 0.39; timer.y = 0.14;
-  const third = makeWidget(template === 'teams' ? 'score' : 'symbols'); third.x = 0.69; third.y = 0.14;
-  if (template === 'teams') { screen.background = 'sunrise'; third.width = 320; }
+  const third = makeWidget('symbols'); third.x = 0.69; third.y = 0.14;
   if (template === 'focus') screen.background = 'lavender';
   screen.widgets = [note, timer, third];
   return screen;
+}
+/** Ready-made screens are laid out for a stage this wide; a narrower one, such as a tablet's, gets narrower widgets so they do not overlap. */
+const TEMPLATE_STAGE = 1120;
+export function fitScreen(screen: ClassroomScreen, stageWidth: number): ClassroomScreen {
+  if (!stageWidth || stageWidth >= TEMPLATE_STAGE) return screen;
+  return { ...screen, widgets: screen.widgets.map(w => ({ ...w, width: Math.max(220, Math.floor(w.width * stageWidth / TEMPLATE_STAGE)) })) };
 }
 export function initialWorkspace(): ClassroomWorkspace {
   const screen = makeScreen('welcome');

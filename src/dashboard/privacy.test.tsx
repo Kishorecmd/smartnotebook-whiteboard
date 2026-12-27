@@ -13,7 +13,8 @@ const fakeData = (overrides: Partial<ClassroomData> = {}): ClassroomData => ({
   mapping: null, snapshot: null, weather: null, session: null, ready: true, checked: true, erpBase: '', error: '', loading: false,
   refresh: noop, setSession: noop, saveMapping: noop, logout: async () => {}, ...overrides,
 });
-const home = (props: Partial<Parameters<typeof HomeScreen>[0]>) => renderToStaticMarkup(<HomeScreen now={Date.now()} mapping={null} snapshot={null} studentMode={false} data={fakeData()} preview={false} onPreview={noop} onStartLesson={noop} onConnection={noop} onTakeAttendance={noop} {...props} />);
+const allWidgets = { theme: 0, show: [], has: () => true, chooseTheme: noop, toggle: noop };
+const home = (props: Partial<Parameters<typeof HomeScreen>[0]>) => renderToStaticMarkup(<HomeScreen now={Date.now()} mapping={null} snapshot={null} studentMode={false} studio={allWidgets} data={fakeData()} preview={false} onPreview={noop} onStartLesson={noop} onConnection={noop} onTakeAttendance={noop} {...props} />);
 
 describe('Student Mode', () => {
   it('removes students, attendance and teacher-only notices but keeps the learning goal and public notices', () => {
@@ -24,6 +25,11 @@ describe('Student Mode', () => {
     expect(html).not.toContain('Today&#x27;s attendance');
     expect(html).not.toContain('Start lesson');
     expect(html).not.toContain('Edit goal');
+    // Every widget is on, so nothing a teacher picks can put these in front of the class.
+    expect(html).not.toContain('Birthday');
+    expect(html).not.toContain('Templates');
+    expect(html).not.toContain('Award star');
+    expect(html).toContain('Class stars');
     expect(html).toContain('Today’s learning');
     expect(html).toContain('bring your favourite story');
   });

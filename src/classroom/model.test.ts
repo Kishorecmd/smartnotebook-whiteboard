@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diceRotation, initialWorkspace, makeGroups, makeScreen, makeWidget, parseWorkspace, readNames, remainingSeconds, restoreWidget, segmentAt, spinTo, widgetSchema } from './model';
+import { diceRotation, fitScreen, initialWorkspace, makeGroups, makeScreen, makeWidget, parseWorkspace, readNames, remainingSeconds, restoreWidget, segmentAt, spinTo, widgetSchema } from './model';
 
 describe('Classroom screens', () => {
   it('saves sound settings without a live microphone session or audio', () => {
@@ -33,6 +33,25 @@ describe('Classroom screens', () => {
     const workspace = initialWorkspace();
     workspace.activeId = 'missing';
     expect(parseWorkspace(JSON.stringify(workspace)).activeId).toBe(workspace.screens[0].id);
+  });
+  it('makes every ready-made screen valid, with its own copy of the widgets', () => {
+    for (const name of ['welcome', 'focus', 'blank', 'circle', 'sounds', 'ten', 'teams', 'exit'] as const) {
+      const first = makeScreen(name), second = makeScreen(name);
+      const workspace = { version: 1, activeId: first.id, screens: [first, second] };
+      expect(parseWorkspace(JSON.stringify(workspace)), name).toEqual(workspace);
+      expect(first.widgets, name).toHaveLength(name === 'blank' ? 0 : 3);
+      if (first.widgets[0]) { first.widgets[1].data.changed = true; expect(makeScreen(name).widgets[1].data.changed).toBeUndefined(); }
+    }
+    expect(makeScreen('sounds').widgets.map(w => w.kind)).toEqual(['text', 'spinner', 'timer']);
+    expect(makeScreen('ten').widgets[2].data).toEqual({ nameA: 'Topaz Tiger', nameB: 'Sapphire Shark', scoreA: 0, scoreB: 0 });
+  });
+  it('lays ready-made screens out without overlaps on a tablet, a laptop and a TV', () => {
+    for (const name of ['welcome', 'focus', 'circle', 'sounds', 'ten', 'teams', 'exit'] as const) for (const stage of [916, 1100, 1172, 1812]) {
+      const edges = fitScreen(makeScreen(name), stage).widgets.map(w => [w.x * stage, w.x * stage + w.width]);
+      expect(edges[0][1], `${name} ${stage}`).toBeLessThan(edges[1][0]);
+      expect(edges[1][1], `${name} ${stage}`).toBeLessThan(edges[2][0]);
+      expect(edges[2][1], `${name} ${stage}`).toBeLessThanOrEqual(stage);
+    }
   });
   it('creates valid positions even on a screen with many widgets', () => {
     for (let i = 0; i < 60; i++) expect(widgetSchema.safeParse(makeWidget('text', i)).success).toBe(true);
