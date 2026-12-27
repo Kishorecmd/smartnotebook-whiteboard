@@ -24,12 +24,9 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
       return;
     }
 
-    const updatedDoc = {
-      ...document,
-      activePageIndex: index,
-      updatedAt: Date.now(),
-    };
-    set({ document: updatedDoc, activePageIndex: index, selectedIds: [], editingText: null, isDirty: true });
+    // Turning a page is not a change to the board: there is nothing new to save or send.
+    const updatedDoc = { ...document, activePageIndex: index };
+    set({ document: updatedDoc, activePageIndex: index, selectedIds: [], editingText: null });
 
     if (engine) {
       const targetPage = document.pages[index];

@@ -24,7 +24,7 @@ beforeEach(async () => {
     session: () => reply(200, { user_id: 41, name: 'Anita Sample', own_device: true }),
     list: () => reply(200, { user_id: 41, name: 'Anita Sample', own_device: true, used_bytes: 9, allowance_bytes: 100, boards: [{ id: 'doc_1', title: 'Fractions', pages: 2, size: 9, version: 3, updated_at: 10, deleted_at: null }], deleted: [] }),
     open: () => reply(200, { title: 'Fractions', version: 3, package: '{}' }),
-    save: () => reply(200, { version: 4 }),
+    save: () => reply(200, { version: 4, title: 'Plants' }),
     rename: () => reply(200, {}), delete: () => reply(200, {}), restore: () => reply(200, {}), erase: () => reply(200, {}),
   };
   upstream = vi.fn(async (url, options) => {
@@ -64,7 +64,7 @@ it('signs a teacher in without the class teacher sign-in, and never shows the br
 
   const session = await request('/session', { cookie: signedIn });
   expect(session.headers.get('cache-control')).toContain('no-store');
-  expect(await session.json()).toEqual({ available: true, user: { id: 41, name: 'Anita Sample', ownDevice: true } });
+  expect(await session.json()).toEqual({ available: true, user: { id: 41, name: 'Anita Sample', ownDevice: true }, lmsSignOut: 'https://lms.jaihind.school/auth/logout' });
 });
 
 it('keeps a shared screen signed in only until the browser closes', async () => {
@@ -97,8 +97,8 @@ it('lists, opens and saves with the device token only', async () => {
   const list = await (await request('/', { cookie: signedIn })).json();
   expect(list).toMatchObject({ boards: [{ id: 'doc_1', title: 'Fractions', version: 3, updatedAt: 10_000 }], used: 9, allowance: 100 });
   expect(await (await request('/doc_1', { cookie: signedIn })).json()).toEqual({ title: 'Fractions', version: 3, package: '{}' });
-  expect(await (await request('/doc_1', { method: 'PUT', cookie: signedIn, body: { package: '{"a":1}', expectedVersion: 3, user_id: 99, device_token: 'x' } })).json()).toEqual({ version: 4 });
-  expect(sent('save')).toEqual([{ device_token: deviceToken, board_id: 'doc_1', package: '{"a":1}', expected_version: 3 }]);
+  expect(await (await request('/doc_1', { method: 'PUT', cookie: signedIn, body: { package: '{"a":1}', expectedVersion: 3, keepTitle: true, user_id: 99, device_token: 'x' } })).json()).toEqual({ version: 4, title: 'Plants' });
+  expect(sent('save')).toEqual([{ device_token: deviceToken, board_id: 'doc_1', package: '{"a":1}', expected_version: 3, keep_title: true }]);
   for (const action of ['rename', 'delete', 'restore', 'erase']) expect((await request(`/doc_1/${action}`, { method: 'POST', cookie: signedIn, body: { title: 'New' } })).status).toBe(200);
   expect(sent('rename')).toEqual([{ device_token: deviceToken, board_id: 'doc_1', title: 'New' }]);
 });
@@ -137,7 +137,7 @@ it('refuses other sites, missing sign-ins and odd board ids before asking the LM
   expect((await request('/doc%2F..%2Fx', { cookie: signedIn })).status).toBe(404);
   expect((await request('/doc_1/publish', { method: 'POST', cookie: signedIn })).status).toBe(404);
   expect((await request('/doc_1', { method: 'PUT', cookie: signedIn, body: { package: '{}', expectedVersion: -1 } })).status).toBe(422);
-  expect(upstream).not.toHaveBeenCalled();
+  for (const action of ['save', 'open', 'list', 'erase']) expect(sent(action)).toEqual([]);
 });
 
 it('stays switched off until it is configured', async () => {
@@ -146,4 +146,32 @@ it('stays switched off until it is configured', async () => {
   expect((await request('/', { cookie: signedIn })).status).toBe(404);
   expect(outcome(await callback(assertion(), 'jhw_boards_start=a.own'))).toBe('BOARDS_UNAVAILABLE');
   expect(upstream).not.toHaveBeenCalled();
+});
+
+it('reads a board only after the ERP has confirmed the sign-in', async () => {
+  const put = (cookie, body) => fetch(`${base}/api/boards/doc_1`, { method: 'PUT', headers: { Origin: base, 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body });
+  // Broken JSON answers 400 once it is read, so 403 shows that it was not.
+  expect((await put('', '{broken')).status).toBe(403);
+  replies.session = () => reply(403);
+  expect((await put(signedIn, '{broken')).status).toBe(403);
+  replies.session = () => reply(200, { user_id: 41, name: 'Anita Sample' });
+  expect((await put(signedIn, '{broken')).status).toBe(400);
+  const big = JSON.stringify({ package: 'x'.repeat(24 * 1024 * 1024), expectedVersion: 0 });
+  expect((await put(signedIn, big)).status).toBe(200);
+  expect((await request('/start', { method: 'POST', body: { ownDevice: 'x'.repeat(20_000) } })).status).toBe(413);
+  // Confirmed once, not before every save.
+  expect(sent('session')).toHaveLength(2);
+});
+
+it('stops a flood of made-up sign-ins without stopping the teachers', async () => {
+  await request('/session', { cookie: signedIn });
+  replies.list = () => reply(403);
+  const statuses = [];
+  for (let i = 0; i < 200; i++) statuses.push((await request('/', { cookie: `jhw_boards=${randomBytes(32).toString('hex')}` })).status);
+  expect(sent('list').length).toBeLessThan(120);
+  expect(statuses.at(-1)).toBe(429);
+  replies.list = () => reply(200, { user_id: 41, name: 'Anita Sample' });
+  expect((await request('/', { cookie: signedIn })).status).toBe(200);
+  time += 61_000;
+  expect((await request('/', { cookie: `jhw_boards=${'e'.repeat(64)}` })).status).toBe(200);
 });

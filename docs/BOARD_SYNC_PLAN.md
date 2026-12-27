@@ -37,6 +37,8 @@ Browser -> whiteboard server `/api/boards/*` -> LMS `/api/whiteboard/my-boards/*
 - The browser holds a random HttpOnly cookie. The ERP keeps only its hash, owner, device name and expiry, so it survives restarts and can be ended remotely.
 - The ERP checks on every request that the account is active and still has an allowed role.
 - A different teacher may be signed in to the classroom: subject teachers visit classes. My boards always shows whose account is open. (Changed while building.)
+- Signing in to the boards always asks for the ERP password (`lms/sso/start&fresh=1`), even if the browser is still signed in as someone else. On a shared screen the LMS and ERP are signed out again as soon as the boards are open.
+- Turning pages is not a change. The account's name for a board wins unless the device itself renamed it.
 
 ### Storage (ERP)
 - `whiteboard_user_boards`: owner, board id, title, pages, size, sha256, version, updated_at, deleted_at. Unique on owner + board id.

@@ -94,7 +94,7 @@ const WhiteboardApp: React.FC = () => {
     const signIn = takeSignInResult();
     if (signIn) switchWorkspace(false);
     // After the open board is back on screen: a sign-in that ended may have to take it off again.
-    void loadSession().then(loadAccount).then(() => {
+    void loadSession().then(() => loadAccount(signIn === 'connected')).then(() => {
       if (!signIn) return;
       useWhiteboardStore.getState().setSavedDocsModalOpen(true);
       showToast(accountMessage(signIn));

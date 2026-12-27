@@ -295,7 +295,7 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
 
         {mode !== 'view' && <div className="wb-ui wb-modals">
           <ExportModal />
-          <SavedDocumentsModal />
+          <SavedDocumentsModal forLesson />
           <LibraryModal />
           <KeyboardShortcutsModal />
           <ClearConfirmModal />

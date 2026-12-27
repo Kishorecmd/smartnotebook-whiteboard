@@ -4,7 +4,7 @@ import { WhiteboardDocument } from '../../types';
 import { StorageService, FileService } from '../../services';
 import { useWhiteboardStore } from '../../store';
 import {
-  accountMessage, addToAccount, boardsNotInAccount, boardState, deleteAccountBoard, eraseAccountBoard, listAccountBoards,
+  accountMessage, addToAccount, COPY_MESSAGE, boardsNotInAccount, boardState, deleteAccountBoard, eraseAccountBoard, listAccountBoards,
   openAccountBoard, renameAccountBoard, restoreAccountBoard, saveBoardWhereItLives, signIn, signOut, useAccount,
   type AccountBoard, type AccountBoards,
 } from '../../boards/account';
@@ -14,13 +14,14 @@ const pageCount = (count: number) => `${count} ${count === 1 ? 'page' : 'pages'}
 const megabytes = (bytes: number) => `${bytes > 0 ? Math.max(1, Math.round(bytes / 1048576)) : 0} MB`;
 const codeOf = (error: unknown) => (error instanceof Error ? error.message : '');
 
-export const SavedDocumentsModal: React.FC = () => {
+/** `forLesson`: choosing a board for an LMS lesson. The open lesson belongs to the LMS and is never saved here. */
+export const SavedDocumentsModal: React.FC<{ forLesson?: boolean }> = ({ forLesson = false }) => {
   const isOpen = useWhiteboardStore((state) => state.isSavedDocsModalOpen);
   // Mounted fresh each time, so it never shows the last visit's list or question.
-  return isOpen ? <MyBoards /> : null;
+  return isOpen ? <MyBoards forLesson={forLesson} /> : null;
 };
 
-const MyBoards: React.FC = () => {
+const MyBoards: React.FC<{ forLesson: boolean }> = ({ forLesson }) => {
   const { setSavedDocsModalOpen, setDocument, showToast } = useWhiteboardStore();
   const { available, user, offline, links } = useAccount();
   const [tab, setTab] = useState<'account' | 'device'>(user ? 'account' : 'device');
@@ -73,6 +74,7 @@ const MyBoards: React.FC = () => {
     if (from === 'device') showToast('This device had newer work on this board, so that is open. Tap Save to put it in your account.');
   });
   const openFromDevice = (doc: WhiteboardDocument) => run(doc.id, async () => {
+    if (forLesson) { setDocument(doc); close(); return; }
     const { isDirty, document: open } = useWhiteboardStore.getState();
     if (isDirty && open.id !== doc.id && open.pages.some((page) => page.objects.length > 0)) await saveBoardWhereItLives();
     setDocument(open.id === doc.id && isDirty ? open : doc);
@@ -81,15 +83,13 @@ const MyBoards: React.FC = () => {
   const add = (doc: WhiteboardDocument) => run(doc.id, async () => {
     try {
       const result = await addToAccount(doc);
-      showToast(result === 'copy' ? 'Your account already had a different version, so both are there now.' : `"${doc.title}" is in your account.`);
+      showToast(result === 'copy' ? COPY_MESSAGE : `"${doc.title}" is in your account.`);
     } finally { await Promise.all([loadDevice(), loadAccountBoards()]); }
   });
   const rename = () => renaming && run(renaming.id, async () => {
     const title = renaming.title.trim();
     if (title) {
       await renameAccountBoard(renaming.id, title);
-      const store = useWhiteboardStore.getState();
-      if (store.document.id === renaming.id) store.setDocumentTitle(title);
       await loadAccountBoards();
     }
     setRenaming(null);

@@ -15,6 +15,8 @@ import { BOARD_MAX_BYTES, verifyLmsAssertion } from './classroom-lms.mjs';
 const COOKIE = 'jhw_boards';
 const START_COOKIE = 'jhw_boards_start';
 const OWN_DEVICE_MS = 30 * 24 * 60 * 60_000;
+/** How long a device token the ERP confirmed is let in without asking again. Every ERP call still checks it. */
+const KNOWN_MS = 5 * 60_000;
 const failure = (status, code) => Object.assign(new Error(code), { status, code });
 const cookie = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([a-z0-9.]{1,80})(?:;|$)`).exec(req.headers.cookie || '')?.[1];
 const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && ['127.0.0.1', 'localhost', '[::1]'].includes(req.hostname);
@@ -23,6 +25,7 @@ export function boardsRouter({ lms, fetchImpl = fetch, now = Date.now } = {}) {
   const router = express.Router();
   const nonces = new Map();
   const counts = new Map();
+  const known = new Map();
   const cookieOptions = req => ({ httpOnly: true, secure: req.secure, sameSite: 'strict', path: '/api/boards' });
 
   /** Refuses more than `max` calls a minute. Generous by address: a school shares one. */
@@ -51,11 +54,28 @@ export function boardsRouter({ lms, fetchImpl = fetch, now = Date.now } = {}) {
     throw code ? failure(response.status, code) : failure(503, 'BOARDS_UNAVAILABLE');
   }
 
+  /** The device's token, if it looks like one. The limits keep made-up tokens from reaching the LMS and ERP in numbers. */
   function device(req) {
     const token = cookie(req, COOKIE);
     if (!token || !/^[a-f0-9]{64}$/.test(token)) throw failure(403, 'BOARDS_SIGN_IN');
+    if (!(known.get(token) > now())) limit(`check:${req.ip}`, 120);
     limit(`device:${token}`, 120);
     return token;
+  }
+  const remember = token => {
+    if (known.size > 5000) for (const [k, until] of known) if (until <= now()) known.delete(k);
+    known.set(token, now() + KNOWN_MS);
+  };
+  /** Before anything large is read: a sign-in the ERP has confirmed in the last few minutes. */
+  async function signedIn(req, res, next) {
+    try {
+      const token = device(req);
+      if (!(known.get(token) > now())) {
+        await ask('session', { device_token: token });
+        remember(token);
+      }
+      next();
+    } catch (error) { next(error); }
   }
   const person = data => ({ id: Number(data.user_id), name: clean(data.name, 150), ownDevice: data.own_device === true });
   const boardId = req => {
@@ -107,12 +127,17 @@ export function boardsRouter({ lms, fetchImpl = fetch, now = Date.now } = {}) {
     next();
   });
   // JSON escaping makes the request larger than the board inside it.
-  router.use(express.json({ limit: '40mb', type: 'application/json' }));
+  router.put('/:id', signedIn, express.json({ limit: '40mb', type: 'application/json' }));
+  router.use(express.json({ limit: '16kb', type: 'application/json' }));
 
   router.get('/session', route(async (req, res) => {
     if (!cookie(req, COOKIE)) return res.json({ available: true, user: null });
     try {
-      res.json({ available: true, user: person(await ask('session', { device_token: device(req) })) });
+      const token = device(req);
+      const user = person(await ask('session', { device_token: token }));
+      remember(token);
+      // Where a shared screen signs out of the LMS and ERP, which nothing here needs once the boards are open.
+      res.json({ available: true, user, lmsSignOut: `${lms.base}/auth/logout` });
     } catch (error) {
       if (error.code !== 'BOARDS_SIGN_IN') throw error;
       res.clearCookie(COOKIE, cookieOptions(req));
@@ -126,6 +151,7 @@ export function boardsRouter({ lms, fetchImpl = fetch, now = Date.now } = {}) {
   }));
   router.post('/sign-out', route(async (req, res) => {
     const token = cookie(req, COOKIE);
+    known.delete(token);
     // Only this cookie holds the token, so clearing it ends the sign-in here even if the ERP cannot be told.
     if (token) await ask('end', { device_token: token }).catch(() => {});
     res.clearCookie(COOKIE, cookieOptions(req));
@@ -149,9 +175,9 @@ export function boardsRouter({ lms, fetchImpl = fetch, now = Date.now } = {}) {
     const pkg = req.body?.package, expected = req.body?.expectedVersion;
     if (typeof pkg !== 'string' || !pkg || !Number.isInteger(expected) || expected < 0) throw failure(422, 'BOARD_INVALID');
     if (Buffer.byteLength(pkg) > BOARD_MAX_BYTES) throw failure(413, 'BOARD_TOO_LARGE');
-    const data = await ask('save', { device_token: token, board_id: id, package: pkg, expected_version: expected });
+    const data = await ask('save', { device_token: token, board_id: id, package: pkg, expected_version: expected, keep_title: req.body.keepTitle === true });
     if (!Number.isInteger(data.version)) throw failure(503, 'BOARDS_UNAVAILABLE');
-    res.json({ version: data.version });
+    res.json({ version: data.version, title: clean(data.title, 200) });
   }));
   router.post('/:id/:action', route(async (req, res) => {
     const token = device(req), id = boardId(req), { action } = req.params;
@@ -163,7 +189,10 @@ export function boardsRouter({ lms, fetchImpl = fetch, now = Date.now } = {}) {
   }));
 
   router.use((error, req, res, _next) => {
-    if (error.code === 'BOARDS_SIGN_IN') res.clearCookie(COOKIE, cookieOptions(req));
+    if (error.code === 'BOARDS_SIGN_IN') {
+      known.delete(cookie(req, COOKIE));
+      res.clearCookie(COOKIE, cookieOptions(req));
+    }
     if (error.type === 'entity.too.large') return res.status(413).json({ code: 'BOARD_TOO_LARGE' });
     res.status(error.status || 503).json({ code: error.type ? 'BOARD_INVALID' : error.code || 'BOARDS_UNAVAILABLE' });
   });

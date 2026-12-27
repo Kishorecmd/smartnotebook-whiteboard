@@ -26,7 +26,7 @@ import { useWhiteboardStore } from '../../store';
 import { FileImportService, FileService } from '../../services';
 import { visibleWorldBox } from '../../utils';
 import { Point } from '../../types';
-import { boardState, saveBoard, saveBoardWhereItLives, useAccount } from '../../boards/account';
+import { boardState, COPY_MESSAGE, saveBoard, saveBoardWhereItLives, useAccount } from '../../boards/account';
 import { LayoutMode, loadUiSize, ResponsiveLayoutManager, UI_SIZES, type UiSize } from '../../core/responsive';
 
 
@@ -93,7 +93,7 @@ export const HeaderBar: React.FC = () => {
       const { saved, problem } = await saveBoard();
       setSaveStatus(useWhiteboardStore.getState().isDirty ? 'unsaved' : 'saved');
       if (problem) showToast(`Saved on this device only. ${problem}`);
-      else if (saved === 'copy') showToast('This board was also changed on another device, so both are in your account. You now have the copy from this device open.', { label: 'My boards', run: () => setSavedDocsModalOpen(true) });
+      else if (saved === 'copy') showToast(COPY_MESSAGE, { label: 'My boards', run: () => setSavedDocsModalOpen(true) });
       else if (saved === 'account') showToast('Saved in your account. You can open it on any device.');
     } catch {
       setSaveStatus('unsaved');
