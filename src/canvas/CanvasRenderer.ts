@@ -546,7 +546,10 @@ export class CanvasRenderer {
         continue;
       }
       keepAnimating = true;
-      const fade = 1 - (age / MAX_AGE);
+      // Keep annotations legible until the last part of their lifetime.
+      const fade = stroke.penId === 'magic'
+        ? Math.min(1, (MAX_AGE - age) / Math.min(800, MAX_AGE / 3))
+        : 1 - age / MAX_AGE;
       ctx.save();
       StrokeRenderer.renderStroke(ctx, { ...stroke, opacity: stroke.opacity * fade }, onDark);
       ctx.restore();
@@ -1067,6 +1070,7 @@ export class CanvasRenderer {
       
       // Punch out the circle
       ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000';
       ctx.beginPath();
       ctx.arc(screenPos.x * this.dpr, screenPos.y * this.dpr, this.spotlightRadius * this.transformer.getZoom() * this.dpr, 0, Math.PI * 2);
       ctx.fill();
@@ -1074,7 +1078,7 @@ export class CanvasRenderer {
       // Add a soft glow ring inside
       ctx.globalCompositeOperation = 'source-over';
       const gradient = ctx.createRadialGradient(
-        screenPos.x * this.dpr, screenPos.y * this.dpr, (this.spotlightRadius * this.transformer.getZoom() - 10) * this.dpr,
+        screenPos.x * this.dpr, screenPos.y * this.dpr, Math.max(0, this.spotlightRadius * this.transformer.getZoom() - 10) * this.dpr,
         screenPos.x * this.dpr, screenPos.y * this.dpr, this.spotlightRadius * this.transformer.getZoom() * this.dpr
       );
       gradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
