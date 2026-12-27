@@ -1,3 +1,4 @@
+import { AnimatedPicture } from './AnimatedPicture';
 import { CoordinateTransformer } from './CoordinateTransformer';
 import { StrokeRenderer } from './StrokeRenderer';
 import { ShapeRenderer } from './ShapeRenderer';
@@ -98,6 +99,7 @@ export class CanvasRenderer {
   // must never be written into document objects: blob URLs expire on reload.
   private imageObjectUrls = new Map<string, string>();
   private pendingImageLoads = new Set<string>();
+  private animatedPictures = new Map<string, AnimatedPicture>();
   // <video> elements backing video objects, owned by the engine.
   private videoElements = new Map<string, HTMLVideoElement>();
   // <audio>/<video> elements backing audio and image+audio objects.
@@ -184,6 +186,8 @@ export class CanvasRenderer {
         this.imageObjectUrls.delete(objectId);
         this.imageCache.delete(objectId);
         this.pendingImageLoads.delete(objectId);
+        this.animatedPictures.get(objectId)?.stop();
+        this.animatedPictures.delete(objectId);
       }
     }
     this.objects = objects;
@@ -582,9 +586,10 @@ export class CanvasRenderer {
       ctx.translate(obj.flipX ? obj.width : 0, obj.flipY ? obj.height : 0);
       ctx.scale(obj.flipX ? -1 : 1, obj.flipY ? -1 : 1);
     }
+    const picture = this.animatedPictures.get(obj.id)?.frame ?? img;
     if (obj.crop) {
       ctx.drawImage(
-        img,
+        picture,
         obj.crop.x * img.naturalWidth,
         obj.crop.y * img.naturalHeight,
         obj.crop.width * img.naturalWidth,
@@ -595,7 +600,7 @@ export class CanvasRenderer {
         obj.height,
       );
     } else {
-      ctx.drawImage(img, 0, 0, obj.width, obj.height);
+      ctx.drawImage(picture, 0, 0, obj.width, obj.height);
     }
     ctx.restore();
   }
@@ -632,11 +637,24 @@ export class CanvasRenderer {
         this.imageObjectUrls.set(obj.id, url);
         this.imageCache.set(obj.id, img);
         img.src = url;
+        void this.playAnimatedPicture(obj.id, obj.assetId!, url);
       })
       .catch(() => {
         // A missing or corrupted asset simply remains unavailable on canvas.
       })
       .finally(() => this.pendingImageLoads.delete(obj.id));
+  }
+
+  /** Moves a picture that has more than one frame, for as long as it is on the page. */
+  private async playAnimatedPicture(objectId: string, assetId: string, url: string): Promise<void> {
+    const { AssetManager } = await import('../assets/AssetManager');
+    const blob = await AssetManager.getImage(assetId).catch(() => null);
+    const picture = blob && await AnimatedPicture.open(blob, () => this.requestRender()).catch(() => null);
+    if (!picture) return;
+    // The page may have changed while the picture was opening.
+    if (this.isDisposed || this.imageObjectUrls.get(objectId) !== url) { picture.stop(); return; }
+    this.animatedPictures.set(objectId, picture);
+    picture.play();
   }
 
   /**
@@ -1310,6 +1328,8 @@ export class CanvasRenderer {
       URL.revokeObjectURL(url);
     }
     this.imageObjectUrls.clear();
+    for (const picture of this.animatedPictures.values()) picture.stop();
+    this.animatedPictures.clear();
     this.pendingImageLoads.clear();
     this.floodFillWorker?.terminate();
     this.floodFillWorker = null;
