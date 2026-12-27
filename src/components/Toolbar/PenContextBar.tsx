@@ -3,6 +3,7 @@ import { PenFamilyPicker } from './PenFamilyPicker';
 import { Check, ChevronDown, SlidersHorizontal, X, Palette } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
 import { PenRegistry } from '../../drawing/pens';
+import { getWaxPattern } from '../../drawing/pens/crayon/CrayonTexture';
 import { saveHoldForShape } from '../../store/slices/toolSlice';
 import { isDarkColour } from '../../utils/color.utils';
 
@@ -14,6 +15,29 @@ const MAGIC_MODES = [
 ] as const;
 
 const SIZE_PRESETS = [1, 2, 3, 5, 8, 12, 20, 30, 50];
+
+const waxOptions = [
+  { name: 'Soft', density: 0.3, roughness: 0.8 },
+  { name: 'Classic', density: 0.65, roughness: 0.5 },
+  { name: 'Heavy', density: 0.9, roughness: 0.2 },
+];
+
+function WaxSample({ color, density, roughness }: { color: string; density: number; roughness: number }) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  React.useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 64, 16);
+    ctx.strokeStyle = getWaxPattern(ctx, color, density, roughness, 3) ?? color;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(6, 10);
+    ctx.quadraticCurveTo(31, 3, 58, 8);
+    ctx.stroke();
+  }, [color, density, roughness]);
+  return <canvas ref={ref} width={64} height={16} aria-hidden="true" style={{background: isDarkColour(color) ? '#fff' : '#303854', borderRadius: 6}} />;
+}
 
 export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [view, setView] = React.useState<'ink' | 'types' | 'settings'>('ink');
@@ -114,6 +138,18 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       />
         <output aria-label="Stroke width">{size}px</output>
       </div>
+      {preset.renderMode === 'crayon' && (
+        <div className="cp-wax" role="group" aria-label="Crayon texture">
+          {waxOptions.map(({ name, density, roughness }) => (
+            <button type="button" key={name}
+              aria-pressed={density === (textureDensity <= 0.4 ? 0.3 : textureDensity < 0.8 ? 0.65 : 0.9)}
+              onClick={() => updateToolSettings({ penTextureDensityOverride: density, penRoughnessOverride: roughness })}>
+              <WaxSample color={color} density={density} roughness={roughness} />
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       </> : <div className="cp-settings">
       {inks && (
       <div className="flex items-center gap-2">
@@ -157,41 +193,6 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
             onChange={(e) => { saveHoldForShape(e.target.checked); updateToolSettings({ holdForShape: e.target.checked }); }} />
           Hold to straighten lines and shapes
         </label>
-      )}
-
-      {/* Crayon specific presets */}
-      {preset.renderMode === 'crayon' && (
-        <div className="mt-2 flex flex-col gap-2 rounded-xl bg-slate-800/50 p-2 border border-slate-700/50">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Texture Preset</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              onClick={() => updateToolSettings({ penTextureDensityOverride: 0.3, penRoughnessOverride: 0.8 })}
-              className={`rounded border border-slate-700 py-1.5 text-[10px] font-bold transition-colors ${
-                textureDensity <= 0.4 ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              Soft
-            </button>
-            <button
-              onClick={() => updateToolSettings({ penTextureDensityOverride: 0.65, penRoughnessOverride: 0.5 })}
-              className={`rounded border border-slate-700 py-1.5 text-[10px] font-bold transition-colors ${
-                textureDensity > 0.4 && textureDensity < 0.8 ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              Classic
-            </button>
-            <button
-              onClick={() => updateToolSettings({ penTextureDensityOverride: 0.9, penRoughnessOverride: 0.2 })}
-              className={`rounded border border-slate-700 py-1.5 text-[10px] font-bold transition-colors ${
-                textureDensity >= 0.8 ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              Heavy
-            </button>
-          </div>
-        </div>
       )}
 
       {/* Magic Pen specific presets */}

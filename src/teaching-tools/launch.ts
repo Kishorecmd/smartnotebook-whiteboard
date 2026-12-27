@@ -49,7 +49,8 @@ export type BoardAction = { tool: ToolType } | { teachingTool: string };
 
 export function openOnBoard(action: BoardAction) {
   whenBoardReady(() => {
-    if ('tool' in action) useWhiteboardStore.getState().setTool(action.tool);
+    if ('tool' in action && action.tool === 'crayon') useWhiteboardStore.getState().setActivePen('crayon');
+    else if ('tool' in action) useWhiteboardStore.getState().setTool(action.tool);
     else launchTeachingTool(action.teachingTool);
   });
 }
