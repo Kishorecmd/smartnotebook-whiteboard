@@ -80,6 +80,7 @@ export interface PenPreset {
   textureSeed?: number;
   /** Nib angle in radians for the calligraphy pen. */
   nibAngle?: number;
+  autoNib?: boolean;
   /** Halo size relative to stroke width, for the glow pen. */
   glowIntensity?: number;
   /** Lower bound applied to pressure-driven width, as a fraction of size. */
