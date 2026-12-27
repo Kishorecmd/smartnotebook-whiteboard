@@ -22,7 +22,8 @@ export const PageNavigationFooter: React.FC = () => {
         type="button"
         onClick={togglePageDrawer}
         className="flex items-center gap-1.5 px-2 sm:px-3 py-2 text-xs font-semibold text-slate-200 hover:text-white bg-slate-800/80 hover:bg-slate-700 rounded-xl transition-all"
-        title="Open Pages Drawer"
+        title="Pages and paper"
+        aria-label="Pages"
       >
         <Layers className="w-4 h-4 text-primary-400" />
         <span className="hidden sm:inline">Pages</span>

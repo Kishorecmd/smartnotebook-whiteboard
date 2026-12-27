@@ -25,7 +25,7 @@ export const ClearConfirmModal: React.FC = () => {
           Clear Current Page?
         </h3>
         <p className="text-xs text-slate-400 mb-5">
-          This will erase all strokes on this page. (You can still undo with Ctrl+Z).
+          This removes everything on this page. You can bring it back with Undo.
         </p>
 
         <div className="grid grid-cols-2 gap-3 w-full">

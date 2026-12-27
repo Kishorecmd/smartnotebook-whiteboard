@@ -1,5 +1,7 @@
 import type { SliceCreator, UiSlice } from '../types';
 
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
 export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   isPageDrawerOpen: false,
   isExportModalOpen: false,
@@ -16,6 +18,7 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
   isLibraryModalOpen: false,
   libraryInitialTab: 'templates',
   toastMessage: null,
+  toastAction: null,
 
   activeOverlayTools: [],
 
@@ -47,10 +50,11 @@ export const createUiSlice: SliceCreator<UiSlice> = (set, get) => ({
     };
   }),
 
-  showToast: (message: string) => {
-    set({ toastMessage: message });
-    setTimeout(() => {
-      set((state) => (state.toastMessage === message ? { toastMessage: null } : {}));
-    }, 3000);
+  showToast: (message, action) => {
+    clearTimeout(toastTimer);
+    set({ toastMessage: message, toastAction: action ?? null });
+    // Long enough to read across a room, and to reach for an Undo.
+    toastTimer = setTimeout(() => get().dismissToast(), action ? 8000 : 3500);
   },
+  dismissToast: () => { clearTimeout(toastTimer); set({ toastMessage: null, toastAction: null }); },
 });

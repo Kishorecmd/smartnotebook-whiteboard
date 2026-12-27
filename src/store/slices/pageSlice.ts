@@ -41,8 +41,12 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     void StorageService.saveAutosave(updatedDoc);
   },
 
-  addPage: (background = '#ffffff', backgroundType = 'plain') => {
-    const { document, engine } = get();
+  addPage: (chosenBackground, chosenType) => {
+    const { document, engine, activePageIndex } = get();
+    // A new page carries on with the same paper, so ruled or squared lessons do not switch back to plain white.
+    const current = document.pages[activePageIndex];
+    const background = chosenBackground ?? current?.background ?? '#ffffff';
+    const backgroundType = chosenType ?? (chosenBackground ? 'plain' : current?.backgroundType ?? 'plain');
     const newPage = createPageObject(document.pages.length, background, backgroundType);
     const updatedPages = [...document.pages, newPage];
     const newIndex = updatedPages.length - 1;
@@ -115,9 +119,32 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
       engine.getCommandManager().clear();
     }
 
+    // The deleted page's pictures and sounds are kept until the next clean-up, so Undo brings back all of it.
     void StorageService.saveAutosave(updatedDoc).then(() =>
-      StorageService.collectUnusedMedia([updatedDoc])
+      StorageService.collectUnusedMedia([updatedDoc, document])
     );
+    const deleted = document.pages[pageToDeleteIndex];
+    const boardId = document.id;
+    get().showToast(`Deleted "${deleted.title || `Page ${pageToDeleteIndex + 1}`}"`, {
+      label: 'Undo',
+      run: () => { if (get().document.id === boardId) get().restorePage(deleted, pageToDeleteIndex); },
+    });
+  },
+
+  restorePage: (page, index) => {
+    const { document, engine } = get();
+    if (document.pages.some((existing) => existing.id === page.id)) return;
+    const at = Math.min(index, document.pages.length);
+    const pages = [...document.pages.slice(0, at), page, ...document.pages.slice(at)].map((p, order) => ({ ...p, order }));
+    const updatedDoc = { ...document, pages, activePageIndex: at, updatedAt: Date.now() };
+    set({ document: updatedDoc, activePageIndex: at, isDirty: true, selectedIds: [], editingText: null });
+    if (engine) {
+      engine.setObjects(page.objects, false);
+      engine.setBackground(page.background, page.backgroundType);
+      engine.resetZoom();
+      engine.getCommandManager().clear();
+    }
+    void StorageService.saveAutosave(updatedDoc);
   },
 
   renamePage: (pageId: string, newTitle: string) => {

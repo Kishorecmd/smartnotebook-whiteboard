@@ -29,6 +29,7 @@ import { useWhiteboardStore } from './store';
 import { StorageService } from './services';
 import { ResponsiveLayoutManager } from './core/responsive';
 import { lmsModeFromLocation } from './lms/bridge';
+import { startRemoteNavigation } from './input/remoteNavigation';
 
 const LmsWhiteboard = lazy(() => import('./lms/LmsWhiteboard'));
 
@@ -117,6 +118,15 @@ const WhiteboardApp: React.FC = () => {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, [setPresenterMode]);
 
+  // Arrow keys or a TV remote move between the board's buttons.
+  useEffect(() => {
+    if (classroomMode) return;
+    return startRemoteNavigation(() => {
+      const state = useWhiteboardStore.getState();
+      return state.isPresenterMode || !!state.editingText || (state.selectedIds.length > 0 && document.activeElement?.closest('button, a') === null);
+    });
+  }, [classroomMode]);
+
   if (classroomMode) return <ClassroomWorkspace onWhiteboard={() => switchWorkspace(false)} />;
 
   return (
@@ -132,9 +142,7 @@ const WhiteboardApp: React.FC = () => {
         {!isPresenterMode ? (
           <>
             {childFriendlyMode ? (
-              <div className="absolute top-1/2 left-4 -translate-y-1/2 z-40">
-                <ChildFriendlyToolbar />
-              </div>
+              <ChildFriendlyToolbar />
             ) : (
               <BottomDock />
             )}
@@ -146,6 +154,7 @@ const WhiteboardApp: React.FC = () => {
         )}
 
         {/* Modals & Dialogs */}
+        <div className="wb-ui wb-modals">
         <ExportModal />
         <SavedDocumentsModal />
         <VersionHistoryModal />
@@ -158,6 +167,7 @@ const WhiteboardApp: React.FC = () => {
         <PdfImportModal />
         <InputSettingsModal />
         <AssessmentModal />
+        </div>
         <TeachingToolsPanel />
         <TeachingToolsOverlay />
         <GlobalToast />

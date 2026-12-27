@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
 import { CanvasBackgroundType, Page } from '../../types';
+import { PageThumbnail } from './PageThumbnail';
 
 interface BackgroundPreset {
   name: string;
@@ -89,7 +90,7 @@ export const PageDrawer: React.FC = () => {
       <div className="wb-pages-list flex-1 overflow-y-auto p-3.5 space-y-3">
         {doc.pages.map((page: Page, idx: number) => {
           const isActive = idx === activePageIndex;
-          const strokeCount = page.objects.length;
+          const strokeCount = page.objects.filter((object) => object.type !== 'group').length;
 
           return (
             <div
@@ -102,25 +103,10 @@ export const PageDrawer: React.FC = () => {
                   : 'bg-slate-800/60 border-slate-700/50 hover:bg-slate-800 hover:border-slate-600'
               }`}
             >
-              <div className="wb-page-card-top flex items-start justify-between gap-2">
+              <PageThumbnail page={page} />
+              <div className="wb-page-card-top mt-2 flex items-start justify-between gap-2">
                 <div className="wb-page-summary flex items-center gap-2.5">
-                  <div 
-                    className={`flex-shrink-0 w-12 h-10 rounded-lg overflow-hidden border-2 flex items-center justify-center relative ${
-                      isActive ? 'border-primary-500' : 'border-slate-700'
-                    }`}
-                    style={{ backgroundColor: page.background }}
-                    title="Page Thumbnail"
-                  >
-                    <span className={`wb-page-number absolute top-1 left-1 text-[8px] font-bold px-1 rounded-sm ${
-                      isActive ? 'bg-primary-500 text-white' : 'bg-slate-800/80 text-slate-300'
-                    }`}>
-                      {idx + 1}
-                    </span>
-                    {page.backgroundType === 'grid' && <Grid className="w-4 h-4 text-slate-400 opacity-50" />}
-                    {page.backgroundType === 'lines' && <FileText className="w-4 h-4 text-slate-400 opacity-50" />}
-                    {page.backgroundType === 'handwriting' && <FileText className="w-4 h-4 text-rose-400 opacity-60" />}
-                    {page.backgroundType === 'dots' && <span className="text-xs font-black text-slate-400 opacity-50">•</span>}
-                  </div>
+                  <span className={`wb-page-number flex h-7 min-w-7 flex-shrink-0 items-center justify-center rounded-lg px-1.5 font-bold ${isActive ? 'bg-primary-500 text-white' : 'bg-slate-800/80 text-slate-300'}`}>{idx + 1}</span>
                   <div>
                     {editingPageId === page.id ? (
                       <input
@@ -170,8 +156,9 @@ export const PageDrawer: React.FC = () => {
                     }}
                     className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
                     title="Rename Page"
+                    aria-label={`Rename Page ${idx + 1}`}
                   >
-                    <Edit2 className="w-3.5 h-3.5" />
+                    <Edit2 className="w-5 h-5" />
                   </button>
                   {/* Reorder Up */}
                   {idx > 0 && (
@@ -183,8 +170,9 @@ export const PageDrawer: React.FC = () => {
                       }}
                       className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
                       title="Move Up"
+                    aria-label={`Move Up ${idx + 1}`}
                     >
-                      <ChevronUp className="w-3.5 h-3.5" />
+                      <ChevronUp className="w-5 h-5" />
                     </button>
                   )}
 
@@ -198,8 +186,9 @@ export const PageDrawer: React.FC = () => {
                       }}
                       className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
                       title="Move Down"
+                    aria-label={`Move Down ${idx + 1}`}
                     >
-                      <ChevronDown className="w-3.5 h-3.5" />
+                      <ChevronDown className="w-5 h-5" />
                     </button>
                   )}
 
@@ -212,8 +201,9 @@ export const PageDrawer: React.FC = () => {
                     }}
                     className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700"
                     title="Duplicate Page"
+                    aria-label={`Duplicate Page ${idx + 1}`}
                   >
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-5 h-5" />
                   </button>
 
                   {/* Delete (if > 1 page) */}
@@ -226,20 +216,12 @@ export const PageDrawer: React.FC = () => {
                       }}
                       className="p-1 text-rose-400 hover:text-rose-300 rounded hover:bg-rose-950/40"
                       title="Delete Page"
+                    aria-label={`Delete Page ${idx + 1}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-5 h-5" />
                     </button>
                   )}
                 </div>
-              </div>
-
-              {/* Background swatch preview indicator */}
-              <div className="mt-2 flex items-center gap-1.5 text-[10px] text-slate-400">
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-slate-600 inline-block"
-                  style={{ backgroundColor: page.background }}
-                />
-                <span className="capitalize">{page.backgroundType} style</span>
               </div>
             </div>
           );

@@ -24,6 +24,7 @@ import { GeometryRenderer } from '../drawing/shapes/GeometryRenderer';
 import { CompassRenderer } from '../teaching-tools/compass/CompassRenderer';
 import { TeachingToolRegistry } from '../teaching-tools/TeachingToolRegistry';
 import { PdfRenderer } from '../media/pdf/PdfRenderer';
+import { exportScale, pageExtent, type PageExtent } from './pageExtent';
 
 function drawPageBackground(
   ctx: CanvasRenderingContext2D,
@@ -288,6 +289,8 @@ export interface ExportImageOptions {
   filename?: string;
   /** Internal consumers such as multi-page printing can render without downloading. */
   download?: boolean;
+  /** The area to draw. Defaults to the page, grown to hold everything on it. */
+  extent?: PageExtent;
 }
 
 export interface ExportSVGOptions {
@@ -487,15 +490,15 @@ export class ExportService {
   ): Promise<string> {
     const format = options.format || 'png';
     const quality = options.quality ?? 0.95;
-    const scale = options.scale ?? 2; // 2x high resolution
+    const extent = options.extent ?? pageExtent(page);
+    const scale = exportScale(extent, options.scale ?? 2, page); // 2x high resolution
     const includeBackground = options.includeBackground ?? true;
     const filename = (options.filename || page.title || 'whiteboard_page')
       .trim()
       .replace(/[^a-zA-Z0-9_-]/g, '_');
 
     // Determine canvas dimensions
-    const width = page.width || 1920;
-    const height = page.height || 1080;
+    const { width, height } = extent;
 
     const offscreenCanvas = document.createElement('canvas');
     offscreenCanvas.width = width * scale;
@@ -511,6 +514,7 @@ export class ExportService {
     if (includeBackground) {
       drawPageBackground(ctx, page, width, height);
     }
+    ctx.translate(-extent.x, -extent.y);
 
     // 2. Draw all page objects (sorted by zIndex). Previously only strokes were
     // drawn, so shapes, text, images and videos were silently missing from exports.
@@ -670,12 +674,15 @@ export class ExportService {
    * Generates SVG XML text representation of a page.
    */
   public static async generateSVG(page: WhiteboardPage, options: ExportSVGOptions = {}): Promise<string> {
-    const width = page.width || 1920;
-    const height = page.height || 1080;
+    const extent = pageExtent(page);
+    const { x: left, y: top, width, height } = extent;
 
     let svg = `<?xml version="1.0" encoding="UTF-8"?>\n`;
-    svg += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">\n`;
-    if (options.includeBackground !== false) svg += svgBackground(page, width, height);
+    svg += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">\n`;
+    if (options.includeBackground !== false) {
+      const paper = svgBackground(page, width, height);
+      svg += left || top ? `  <g transform="translate(${left} ${top})">\n${paper}  </g>\n` : paper;
+    }
 
     const objects = [...page.objects].sort((a, b) => a.zIndex - b.zIndex);
 
@@ -694,7 +701,7 @@ export class ExportService {
       if (run.length === 0) continue;
       const dataUrl = await this.exportPageToImage(
         { ...page, objects: run },
-        { format: 'png', scale: 1, includeBackground: false, download: false },
+        { format: 'png', scale: 1, includeBackground: false, download: false, extent },
       );
       rasterLayers.set(run[0].id, dataUrl);
       run.slice(1).forEach((object) => rasterLayerMembers.add(object.id));
@@ -705,7 +712,7 @@ export class ExportService {
       if (rasterLayerMembers.has(obj.id)) continue;
       const rasterLayer = rasterLayers.get(obj.id);
       if (rasterLayer) {
-        svg += `  <image x="0" y="0" width="${width}" height="${height}" href="${escapeXml(rasterLayer)}"/>\n`;
+        svg += `  <image x="${left}" y="${top}" width="${width}" height="${height}" href="${escapeXml(rasterLayer)}"/>\n`;
         continue;
       }
       if (obj.type === 'stroke' && obj.points.length > 0) {
@@ -837,19 +844,20 @@ export class ExportService {
     options: ExportPdfOptions = {},
   ): Promise<Blob> {
     if (documentModel.pages.length === 0) throw new Error('This whiteboard has no pages to export.');
-    const scale = Math.max(0.5, Math.min(3, options.scale ?? 1.5));
+    const wantedScale = Math.max(0.5, Math.min(3, options.scale ?? 1.5));
     const quality = Math.max(0.5, Math.min(1, options.quality ?? 0.92));
     const pages: PdfJpegPage[] = [];
     for (const page of documentModel.pages) {
-      const width = page.width || 1920;
-      const height = page.height || 1080;
+      const extent = pageExtent(page);
+      const { width, height } = extent;
+      const scale = exportScale(extent, wantedScale, page);
       const dataUrl = await this.exportPageToImage(page, {
-        format: 'jpeg', quality, scale, includeBackground: true, download: false,
+        format: 'jpeg', quality, scale, includeBackground: true, download: false, extent,
       });
       pages.push({
         jpeg: dataUrlBytes(dataUrl),
-        pixelWidth: Math.round(width * scale),
-        pixelHeight: Math.round(height * scale),
+        pixelWidth: Math.floor(width * scale),
+        pixelHeight: Math.floor(height * scale),
         // CSS pixels are 96dpi; PDF points are 72dpi.
         pageWidth: Math.round(width * 0.75 * 100) / 100,
         pageHeight: Math.round(height * 0.75 * 100) / 100,

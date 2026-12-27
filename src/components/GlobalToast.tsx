@@ -2,13 +2,16 @@ import React from 'react';
 import { useWhiteboardStore } from '../store/useWhiteboardStore';
 
 export const GlobalToast: React.FC = () => {
-  const toastMessage = useWhiteboardStore((state) => state.toastMessage);
+  const message = useWhiteboardStore((state) => state.toastMessage);
+  const action = useWhiteboardStore((state) => state.toastAction);
+  const dismiss = useWhiteboardStore((state) => state.dismissToast);
 
-  if (!toastMessage) return null;
+  if (!message) return null;
 
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 bg-slate-800 text-white text-sm rounded-full shadow-lg z-[9999] pointer-events-none transition-all duration-300 animate-in fade-in slide-in-from-bottom-5">
-      {toastMessage}
+    <div className="wb-toast" role="status">
+      <span>{message}</span>
+      {action && <button type="button" onClick={() => { dismiss(); action.run(); }}>{action.label}</button>}
     </div>
   );
 };

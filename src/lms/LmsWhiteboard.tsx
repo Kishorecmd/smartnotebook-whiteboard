@@ -233,9 +233,9 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
           <div className="wb-save-status" role="status">Your notes stay on this screen and do not change the lesson</div>
         </div>
         <div className="wb-header-actions">
-          <button className="wb-header-button" onClick={() => openLibrary()}><LibraryBig size={16} /><span>Library</span></button>
-          <button className="wb-header-button" onClick={present}><Play size={15} /><span>Present</span></button>
-          <button className="wb-present-button" onClick={() => postToLms({ type: 'exit' })}><LogOut size={15} /><span>End lesson</span></button>
+          <button className="wb-header-button" aria-label="Library" title="Library" onClick={() => openLibrary()}><LibraryBig size={16} /><span>Library</span></button>
+          <button className="wb-header-button" aria-label="Present" title="Present" onClick={present}><Play size={15} /><span>Present</span></button>
+          <button className="wb-present-button" aria-label="End lesson" title="End lesson" onClick={() => postToLms({ type: 'exit' })}><LogOut size={15} /><span>End lesson</span></button>
         </div>
       </header>}
       {mode === 'lesson' && !isPresenterMode && <header className="wb-header wb-ui lms-teach-header">
@@ -253,12 +253,12 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
             : 'Lesson board from Jaihind LMS'}</div>
         </div>
         <div className="wb-header-actions">
-          <button className="wb-header-button" onClick={() => openLibrary()}><LibraryBig size={16} /><span>Library</span></button>
-          <button className="wb-header-button" onClick={present}><Play size={15} /><span>Present</span></button>
-          <button className="wb-header-button" disabled={save.status === 'saving' || !isDirty} onClick={() => setAsk('save')}>
+          <button className="wb-header-button" aria-label="Library" title="Library" onClick={() => openLibrary()}><LibraryBig size={16} /><span>Library</span></button>
+          <button className="wb-header-button" aria-label="Present" title="Present" onClick={present}><Play size={15} /><span>Present</span></button>
+          <button className="wb-header-button" aria-label="Save to lesson" title="Save to lesson" disabled={save.status === 'saving' || !isDirty} onClick={() => setAsk('save')}>
             {save.status === 'saving' ? <Loader2 className="animate-spin" size={15} /> : <UploadCloud size={15} />}<span>Save to lesson</span>
           </button>
-          <button className="wb-present-button" onClick={endLesson}><LogOut size={15} /><span>End lesson</span></button>
+          <button className="wb-present-button" aria-label="End lesson" title="End lesson" onClick={endLesson}><LogOut size={15} /><span>End lesson</span></button>
         </div>
       </header>}
       {ask && <div className="lms-ask-shade"><div className="lms-ask" role="alertdialog" aria-modal="true" aria-labelledby="lms-ask-title">
@@ -279,9 +279,9 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
           <div className={`wb-save-status lms-save-status lms-save-${save.status}`} role="status">{saveLabel}</div>
         </div>
         <div className="wb-header-actions">
-          <button className="wb-header-button" title="Use one of your saved boards for this lesson" onClick={() => setSavedDocsModalOpen(true)}><FolderOpen size={16} /><span>My boards</span></button>
-          <button className="wb-header-button" onClick={() => openLibrary()}><LibraryBig size={16} /><span>Library</span></button>
-          <button className="wb-header-button" onClick={present}><Play size={15} /><span>Preview</span></button>
+          <button className="wb-header-button" aria-label="My boards" title="Use one of your saved boards for this lesson" onClick={() => setSavedDocsModalOpen(true)}><FolderOpen size={16} /><span>My boards</span></button>
+          <button className="wb-header-button" aria-label="Library" title="Library" onClick={() => openLibrary()}><LibraryBig size={16} /><span>Library</span></button>
+          <button className="wb-header-button" aria-label="Preview" title="Preview" onClick={present}><Play size={15} /><span>Preview</span></button>
           <button className="wb-present-button lms-save-button" disabled={save.status === 'saving'} onClick={saveToLms}>
             {save.status === 'saving' ? <Loader2 className="animate-spin" size={15} /> : <UploadCloud size={15} />}<span>Save to LMS</span>
           </button>
@@ -293,7 +293,7 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
         {mode === 'view' && <ViewerToolbar onReset={() => original.current && void open(original.current.title, original.current.package)} onPageChange={() => setFitRequest((count) => count + 1)} />}
         {mode !== 'view' && (isPresenterMode ? <PresenterToolbar /> : <><BottomDock /><PenNameToast /><PageDrawer /></>)}
 
-        {mode !== 'view' && <>
+        {mode !== 'view' && <div className="wb-ui wb-modals">
           <ExportModal />
           <SavedDocumentsModal />
           <LibraryModal />
@@ -303,7 +303,7 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
           <WebAppDialog />
           <HandwritingRecognitionModal />
           <PdfImportModal />
-        </>}
+        </div>}
         <TeachingToolsPanel />
         <TeachingToolsOverlay />
         <GlobalToast />

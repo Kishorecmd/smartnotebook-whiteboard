@@ -64,6 +64,16 @@
   </head>
   <body class="h-full w-full m-0 p-0 overflow-hidden bg-slate-900 text-slate-100 font-sans antialiased touch-none">
     <div id="root" class="h-full w-full overflow-hidden"></div>
+    <script>
+      // Some smart TVs have a browser years behind; there the board would open broken or blank with no explanation.
+      if (!window.CSS || !CSS.supports || !CSS.supports('color', 'oklch(0.5 0.1 100)') || !CSS.supports('selector(:has(a))')) {
+        var note = document.createElement('p');
+        note.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;margin:0;padding:18px 70px 18px 24px;background:#fff4d6;color:#4a3500;font:18px/1.5 sans-serif';
+        note.innerHTML = 'This browser is too old for the whiteboard, so parts of it may not work. Update the browser (or this TV), or connect a computer or Android box with a current version of Chrome. <button style="position:absolute;top:14px;right:16px;font-size:22px;padding:4px 12px" aria-label="Hide this message">&times;</button>';
+        note.querySelector('button').onclick = function () { note.style.display = 'none'; };
+        document.body.appendChild(note);
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
