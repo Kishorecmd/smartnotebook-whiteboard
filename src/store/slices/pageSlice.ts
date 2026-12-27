@@ -32,7 +32,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
       const targetPage = document.pages[index];
       engine.setObjects(targetPage.objects, false);
       engine.setBackground(targetPage.background, targetPage.backgroundType);
-      engine.showPage();
+      engine.showPage(targetPage);
       engine.getCommandManager().clear();
     }
     void StorageService.saveAutosave(updatedDoc);
@@ -66,7 +66,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects([], false);
       engine.setBackground(background, backgroundType);
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
 
@@ -112,7 +112,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
       const activePage = updatedPages[newActiveIndex];
       engine.setObjects(activePage.objects, false);
       engine.setBackground(activePage.background, activePage.backgroundType);
-      engine.showPage();
+      engine.showPage(activePage);
       engine.getCommandManager().clear();
     }
 
@@ -138,7 +138,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.showPage();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
     void StorageService.saveAutosave(updatedDoc);
@@ -199,7 +199,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects(clonedPage.objects, false);
       engine.setBackground(clonedPage.background, clonedPage.backgroundType);
-      engine.showPage();
+      engine.showPage(clonedPage);
       engine.getCommandManager().clear();
     }
 

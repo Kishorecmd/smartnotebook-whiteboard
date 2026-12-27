@@ -75,6 +75,7 @@ export const WhiteboardCanvas: React.FC = () => {
     };
 
     resizeCanvas();
+    engine.showPage(activePage);
 
     // ResizeObserver for responsive layout updates
     const resizeObserver = new ResizeObserver(() => {

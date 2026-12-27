@@ -41,6 +41,7 @@ import { UpdateTextContentCommand } from './commands/UpdateTextContentCommand';
 import { ConvertStrokesToTextCommand } from './commands/ConvertStrokesToTextCommand';
 import { createTextObject } from '../models';
 import {
+  BoundingBox,
   WhiteboardObject,
   TextObject,
   FreehandStroke,
@@ -602,6 +603,10 @@ export class WhiteboardEngine {
 
   public resize(width: number, height: number): void {
     this.renderer.resize(width, height);
+    // A designed page keeps filling the board when it changes size, unless the teacher has moved or zoomed it.
+    const view = this.transformer.getTransform();
+    const { fitted } = this;
+    if (this.pageFrame && fitted && view.zoom === fitted.zoom && view.panX === fitted.panX && view.panY === fitted.panY) this.zoomToFit();
   }
 
   // --- Selected Object Actions ---
@@ -933,12 +938,21 @@ export class WhiteboardEngine {
     this.notifyViewportChange();
   }
 
+  /** The size a lesson page was designed at; an ordinary board has none. */
+  private pageFrame: BoundingBox | null = null;
+  /** The view the last fit gave, to tell whether the teacher has changed it since. */
+  private fitted: ViewportTransform | null = null;
+
   /**
-   * The view a page opens in: full size, or fitted when some of it is
-   * off this screen, so a board made on a TV is not an empty page on a phone.
+   * The view a page opens in. A page designed at a set size, such as a lesson, fills
+   * the screen. Any other board is full size, or fitted when some of it is off this
+   * screen, so a board made on a TV is not an empty page on a phone.
    */
-  public showPage(): void {
+  public showPage(page?: { width?: number; height?: number }): void {
+    this.pageFrame = page?.width && page.height
+      ? { minX: 0, minY: 0, maxX: page.width, maxY: page.height, width: page.width, height: page.height } : null;
     this.resetZoom();
+    if (this.pageFrame) { this.zoomToFit(); return; }
     const bounds = getCombinedBoundingBox(this.objects, 0);
     const { width, height } = this.canvasElement.getBoundingClientRect();
     if (!bounds || width === 0 || height === 0) return;
@@ -946,6 +960,7 @@ export class WhiteboardEngine {
   }
 
   public zoomToFit(): void {
+    if (this.pageFrame) { this.fitFrame(this.pageFrame); return; }
     if (this.objects.length === 0) {
       this.resetZoom();
       return;
@@ -961,13 +976,29 @@ export class WhiteboardEngine {
     this.notifyViewportChange();
   }
 
+  /** Fits the whole designed page, and anything written outside it, with next to no margin: the page has its own. */
+  private fitFrame(frame: BoundingBox): void {
+    const board = this.canvasElement.getBoundingClientRect();
+    if (board.width > 0 && board.height > 0) {
+      const extra = getCombinedBoundingBox(this.objects, 0);
+      const minX = Math.min(frame.minX, extra?.minX ?? 0), minY = Math.min(frame.minY, extra?.minY ?? 0);
+      const maxX = Math.max(frame.maxX, extra?.maxX ?? 0), maxY = Math.max(frame.maxY, extra?.maxY ?? 0);
+      const box = { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+      this.transformer.zoomToFit(box, board.width, this.heightAboveToolbar(board, 0), 8, CoordinateTransformer.MAX_ZOOM);
+    }
+    this.fitted = this.transformer.getTransform();
+    this.renderer.requestRender();
+    this.updateSelectionVisuals();
+    this.notifyViewportChange();
+  }
+
   /** The board runs on behind the bottom toolbar; a fitted page should end above it. */
-  private heightAboveToolbar(board: DOMRect): number {
+  private heightAboveToolbar(board: DOMRect, overlap = 24): number {
     const toolbar = document.querySelector('.wb-dock, .wb-present-bar')?.getBoundingClientRect();
     if (!toolbar || toolbar.height === 0) return board.height;
     // The fit leaves its own margin, so let that margin overlap the toolbar a little,
     // and never give up more than a quarter of a small screen.
-    return clamp(toolbar.top - board.top + 24, board.height * 0.75, board.height);
+    return clamp(toolbar.top - board.top + overlap, board.height * 0.75, board.height);
   }
 
   public getViewportTransform(): ViewportTransform {

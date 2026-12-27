@@ -34,7 +34,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = normalizedDoc.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.showPage();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint
@@ -74,7 +74,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects([], false);
       engine.setBackground('#ffffff', 'plain');
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint
@@ -123,7 +123,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = normalizedDoc.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.showPage();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint
@@ -182,7 +182,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = restoredDocument.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.showPage();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
 
@@ -213,7 +213,7 @@ export const createDocumentSlice: SliceCreator<DocumentSlice> = (set, get) => ({
       const page = templateDocument.pages[activePageIndex];
       engine.setObjects(page.objects, false);
       engine.setBackground(page.background, page.backgroundType);
-      engine.showPage();
+      engine.showPage(page);
       engine.getCommandManager().clear();
     }
     void safetyCheckpoint

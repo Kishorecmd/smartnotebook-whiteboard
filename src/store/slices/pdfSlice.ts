@@ -62,7 +62,7 @@ export const createPdfSlice: SliceCreator<PdfSlice> = (set, get) => ({
     if (engine) {
       engine.setObjects(updatedDoc.pages[newActiveIndex].objects, false);
       engine.setBackground(updatedDoc.pages[newActiveIndex].background, updatedDoc.pages[newActiveIndex].backgroundType);
-      engine.showPage();
+      engine.showPage(updatedDoc.pages[newActiveIndex]);
       engine.getCommandManager().clear();
     }
 
