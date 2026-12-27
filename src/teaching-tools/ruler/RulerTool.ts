@@ -88,8 +88,12 @@ export const registerRulerTool = () => {
       ctx.textBaseline = 'top';
       ctx.font = '12px sans-serif';
 
-      const cmPixels = 40; // Let's say 40px is 1cm for visual purposes
-      const maxCm = Math.floor(width / cmPixels);
+      const calibration = obj.toolData?.pixelsPerCm;
+      const cmPixels = Number.isFinite(calibration) && calibration >= 10 && calibration <= 300 ? calibration : 40;
+      const maxCm = Math.min(1000, Math.ceil((width - 20) / cmPixels));
+      ctx.textAlign = 'left';
+      ctx.fillText('cm', x + 10, y + height - 18);
+      ctx.textAlign = 'center';
 
       for (let i = 0; i <= maxCm; i++) {
         const markX = x + 10 + i * cmPixels;
@@ -101,7 +105,7 @@ export const registerRulerTool = () => {
         ctx.lineTo(markX, y + 25);
         ctx.stroke();
 
-        ctx.fillText(i.toString(), markX, y + 30);
+        if (i % Math.ceil(22 / cmPixels) === 0) ctx.fillText(i.toString(), markX, y + 30);
 
         // mm lines
         if (i < maxCm) {

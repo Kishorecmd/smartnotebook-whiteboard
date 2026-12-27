@@ -1,3 +1,4 @@
+import { graphPaper } from '../canvas/graphPaper';
 import { isDarkColour } from '../utils/color.utils';
 import {
   WhiteboardPage,
@@ -41,7 +42,9 @@ function drawPageBackground(
   const dark = background === '#1e293b' || background === '#1e382b';
   const spacing = 40;
   ctx.save();
-  if (page.backgroundType === 'handwriting') {
+  if (page.backgroundType === 'graph') {
+      graphPaper(ctx, { minX: 0, minY: 0, maxX: width, maxY: height }, 1);
+    } else if (page.backgroundType === 'handwriting') {
     const guide = 24;
     const band = guide * 4;
     ctx.lineWidth = 1;
@@ -626,7 +629,16 @@ export class ExportService {
         } else if (obj.type === 'teaching-tool') {
           const teachingObject = obj as TeachingToolObject;
           const definition = TeachingToolRegistry.getTool(teachingObject.toolId);
-          if (definition?.renderer) definition.renderer(ctx, teachingObject, 1);
+          if (definition?.renderer) {
+            ctx.save();
+            const cx = teachingObject.x + teachingObject.width / 2;
+            const cy = teachingObject.y + teachingObject.height / 2;
+            ctx.translate(cx, cy);
+            ctx.rotate(teachingObject.rotation || 0);
+            ctx.translate(-cx, -cy);
+            definition.renderer(ctx, teachingObject, 1);
+            ctx.restore();
+          }
         } else if (obj.type === 'webApp') {
           const wa = obj as WebAppObject;
           ctx.save();

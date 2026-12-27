@@ -24,8 +24,7 @@ export const registerBackgroundTools = () => {
     description: 'Set a graph paper background for math and plotting.',
     onActivate: () => {
       const { updateActivePageBackground } = useWhiteboardStore.getState();
-      // 'lines' or 'grid' depending on what looks best for graph paper
-      updateActivePageBackground('#ffffff', 'grid');
+      updateActivePageBackground('#ffffff', 'graph');
     }
   });
 };

@@ -1,3 +1,4 @@
+import { intervals } from '../maths';
 import { MoveHorizontal } from 'lucide-react';
 import { TeachingToolRegistry } from '../TeachingToolRegistry';
 import { TeachingToolObject, Point, BoundingBox } from '../../types';
@@ -12,7 +13,7 @@ export const registerNumberLineTool = () => {
     icon: MoveHorizontal,
     category: 'MATHEMATICS',
     type: 'canvas-object',
-    description: 'An interactive number line from -10 to 10.',
+    description: 'Set a range and count in whole or decimal steps.',
     
     onActivate: (_engine: any) => {
     },
@@ -60,10 +61,13 @@ export const registerNumberLineTool = () => {
       const { x, y, width, height, toolData } = obj;
       const centerY = y + height / 2;
       
-      const min = toolData?.min ?? -10;
-      const max = toolData?.max ?? 10;
-      const range = max - min;
-      
+      const step = toolData?.step ?? 1;
+      const ticks = intervals(toolData?.min, toolData?.max, step);
+      const min = ticks ? toolData.min : -10;
+      const count = ticks || 20;
+      const labels = Array.from({length: count + 1}, (_, i) =>
+        String(Number((min + i * (ticks ? step : 1)).toFixed(6))));
+
       // Draw main line
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 4;
@@ -89,23 +93,21 @@ export const registerNumberLineTool = () => {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
 
-      const paddingX = 40;
-      const drawableWidth = width - paddingX * 2;
-      const stepPixels = drawableWidth / range;
-      const labelStep = Math.max(1, Math.ceil(24 / stepPixels));
-      ctx.font = `${Math.min(16, Math.max(11, stepPixels))}px sans-serif`;
-
-      for (let i = min; i <= max; i++) {
-        const tickX = x + paddingX + (i - min) * stepPixels;
-        
+      ctx.font = 'bold 15px sans-serif';
+      const labelWidth = Math.max(...labels.map(label => ctx.measureText(label).width)) + 10;
+      const paddingX = Math.min(width / 3, Math.max(30, labelWidth / 2));
+      const stepPixels = (width - 2 * paddingX) / count;
+      const labelStep = Math.max(1, Math.ceil(labelWidth / stepPixels));
+      for (let i = 0; i <= count; i++) {
+        const tickX = x + paddingX + i * stepPixels;
         ctx.beginPath();
         ctx.moveTo(tickX, centerY - 10);
         ctx.lineTo(tickX, centerY + 10);
-        ctx.lineWidth = i === 0 ? 4 : 2;
+        ctx.lineWidth = labels[i] === '0' ? 4 : 2;
         ctx.stroke();
 
-        if (i % labelStep === 0 || i === min || i === max) {
-          ctx.fillText(i.toString(), tickX, centerY + 12);
+        if (i === count || i === 0 || (i % labelStep === 0 && count - i >= labelStep)) {
+          ctx.fillText(labels[i], tickX, centerY + 12, Math.min(width / 3, labelWidth));
         }
       }
     }

@@ -1,3 +1,4 @@
+import { MathSettings } from './MathSettings';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   SquareDashedMousePointer,
@@ -158,7 +159,7 @@ export const SelectionActionBar: React.FC = () => {
   const selectedTextObj = isSingleTextSelected ? (selectedObjects[0] as TextObject) : null;
   const selectedStrokes = selectedObjects.filter((obj) => obj.type === 'stroke');
   const hasStrokesSelected = selectedStrokes.length > 0;
-  const isSingleGuideSelected = selectedObjects.length === 1 && selectedObjects[0].type === 'teaching-tool' && ((selectedObjects[0] as TeachingToolObject).toolId === 'ruler' || (selectedObjects[0] as TeachingToolObject).toolId === 'protractor');
+  const isSingleGuideSelected = selectedObjects.length === 1 && selectedObjects[0].type === 'teaching-tool' && ['ruler', 'protractor', 'number-line'].includes(selectedObjects[0].toolId);
   const selectedGuideObj = isSingleGuideSelected ? (selectedObjects[0] as TeachingToolObject) : null;
   const isSingleVideoSelected = selectedObjects.length === 1 && selectedObjects[0].type === 'youtubeVideo';
   const selectedVideoObj = isSingleVideoSelected ? (selectedObjects[0] as YouTubeVideoObject) : null;
@@ -261,14 +262,19 @@ export const SelectionActionBar: React.FC = () => {
       {/* Floating Submenus */}
       {activeMenu === 'ruler' && selectedGuideObj && (
         <div
-          className="mb-3 p-4 bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-white/10 w-64 animate-scale-up space-y-4 text-slate-200 text-sm font-medium"
+          className="mb-3 p-4 bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-white/10 w-64 max-h-[50dvh] overflow-y-auto animate-scale-up space-y-3 text-slate-200 text-sm font-medium"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-2 pb-3 border-b border-slate-700/60 mb-2">
             <Ruler className="w-5 h-5 text-indigo-400" />
-            <span className="font-semibold">{selectedGuideObj.toolId === 'protractor' ? 'Protractor Settings' : 'Ruler Settings'}</span>
+            <span className="font-semibold">{selectedGuideObj.toolId === 'number-line' ? 'Number line' : selectedGuideObj.toolId === 'protractor' ? 'Protractor Settings' : 'Ruler Settings'}</span>
           </div>
           
+          {selectedGuideObj.toolId !== 'protractor' && <MathSettings
+            key={selectedGuideObj.id + JSON.stringify(selectedGuideObj.toolData)}
+            data={selectedGuideObj.toolData ?? {}} line={selectedGuideObj.toolId === 'number-line'}
+            apply={updates => { updateGuideSettings(updates); setActiveMenu('none'); }} />}
+          {selectedGuideObj.toolId !== 'number-line' && <>
           <div className="flex items-center justify-between">
             <span>Snap to Guide</span>
             <button 
@@ -325,6 +331,7 @@ export const SelectionActionBar: React.FC = () => {
             </div>
           )}
 
+          </>}
           <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-700/60">
             <span>Orientation</span>
             <span className="font-mono text-slate-200">
@@ -962,7 +969,7 @@ export const SelectionActionBar: React.FC = () => {
             }`}
           >
             <Ruler className="w-4 h-4" />
-            <span className="inline">Guide Settings</span>
+            <span className="inline">{selectedGuideObj?.toolId === 'number-line' ? 'Range' : 'Guide Settings'}</span>
           </button>
         )}
 
