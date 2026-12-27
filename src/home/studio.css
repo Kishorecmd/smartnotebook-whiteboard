@@ -65,3 +65,46 @@
 .sc-home.theme-1 .controls>button:first-child{background:#ffdc65;color:#32244f}
 .sc-studio .cs-landscape{display:none}
 .sc-home .sc-timetable{flex:none}
+
+/* Teachers, names and weather */
+.sc-home .sc-welcome{flex-wrap:nowrap;padding:6px 16px}
+.sc-welcome .hello{min-width:0;flex:0 1 auto}.sc-welcome .hello h1{font-size:clamp(22px,2.1vw,40px)}
+.sc-welcome .hello .sc-admissions-link{padding:4px 10px;margin-top:5px;border-radius:10px;font-size:12px;min-height:28px}
+.sc-welcome>.sc-teacher{order:1}.sc-welcome>.wx-banner{order:2;margin-left:auto}.sc-welcome .controls{margin-left:0;flex:none}
+.sc-home button.wx-banner{flex:0 1 auto;min-width:0;min-height:80px;justify-content:flex-start;gap:4px}
+.wx-banner .wx-art{font-size:60px}.wx-banner .wx-desc{font-size:13px;min-width:0}.wx-banner .wx-desc strong{font-size:clamp(18px,1.6vw,32px);letter-spacing:-.02em}.wx-banner .wx-desc small{font-size:12px}
+.sc-weather .wx-art{font-size:24px}.sc-weather .wx-art *{animation:none}
+.sc-teacher{display:flex;align-items:center;gap:10px;min-width:0}
+.sc-teacher-photo{flex:none;width:60px;height:60px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 2px 6px #1c2d5833;background:#e7e6ff;color:#4a38b8;display:grid;place-items:center;font-size:25px;font-weight:700}
+.sc-teacher span:last-child{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.sc-teacher small{font-size:13px;opacity:.85}.sc-teacher b{font-size:17px;overflow-wrap:anywhere}
+.sc-welcome .sc-teacher{color:var(--title)}
+.sc-lesson .sc-teacher{margin:6px 0 10px}.sc-next .sc-teacher-photo{width:50px;height:50px;font-size:21px}
+.sc-names{flex:1 1 96px;height:0;min-height:96px;overflow-y:auto;scrollbar-width:thin}
+.sc-names h3{margin:4px 0;font-size:14px;font-weight:700}.sc-status-other{color:#8a5a0b}
+.sc-names ul{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 8px}
+.sc-names li{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.2;min-width:0}.sc-names li span:last-child{overflow-wrap:anywhere}
+.sc-names small{display:block;font-size:12px;color:var(--sc-late);font-weight:600}
+.sc-home .sc-attendance .sc-tile{min-height:46px;flex-direction:row;gap:6px}
+.sc-word-picture{flex:none;display:grid;place-items:center;width:84px;height:84px;border-radius:16px;overflow:hidden;background:#fff;color:var(--sc-primary);line-height:1}
+.sc-word-picture img{width:100%;height:100%;object-fit:cover}.sc-word-emoji{font-size:52px;display:grid;place-items:center}
+.sc-word-text{flex:1;min-width:0}.sc-word-text p{margin:2px 0 0;font-size:14px;line-height:1.3;color:var(--sc-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sc-word-buttons{display:flex;gap:6px;flex:none}.sc-say-meaning{background:#007979}
+.cs-presenting .sc-word-text p{font-size:18px;-webkit-line-clamp:3}
+@media(min-width:1600px){.sc-teacher-photo{width:84px;height:84px;font-size:34px}.sc-next .sc-teacher-photo{width:72px;height:72px}.sc-teacher b{font-size:22px}.sc-teacher small,.sc-names h3{font-size:16px}.sc-names li{font-size:17px}.sc-names ul{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.sc-word-picture{width:120px;height:120px}.sc-word-text p{font-size:17px}.wx-banner .wx-art{font-size:84px}.wx-banner .wx-desc,.wx-banner .wx-desc small{font-size:16px}}
+@media(max-width:1200px){.sc-home .sc-welcome{flex-wrap:wrap}}
+@media(max-width:950px){.sc-welcome>.wx-banner{margin:0;flex:1 1 260px}}
+@media(max-width:480px){.sc-word-body{flex-wrap:wrap}.sc-word-text{flex-basis:50%}}
+.sc-attendance .sc-figure{position:absolute;top:12px;right:18px}.sc-home .sc-attendance .sc-figure b{font-size:24px}.sc-attendance .sc-figure span{font-size:14px}
+.sc-welcome .hello h1,.wx-banner .wx-desc>*{white-space:nowrap}
+.sc-welcome .sc-teacher{flex:0 1 auto}
+@media(min-width:951px) and (max-width:1599px){.sc-home{gap:9px}.sc-welcome .hello h1{font-size:24px}.sc-welcome .controls{flex-direction:column;gap:6px}.sc-welcome .controls>button{min-height:44px;font-size:14px}.sc-welcome .bird{width:92px}.sc-home .sc-card{padding:10px 16px}.sc-lesson .sc-teacher{margin:2px 0 6px}.sc-lesson .sc-teacher-photo{width:52px;height:52px}.sc-home .sc-timetable{min-height:66px}.sc-word-picture{width:72px;height:72px}}
+@media(max-width:1200px) and (min-width:951px){.sc-home .sc-welcome{flex-wrap:nowrap}.sc-welcome .bird{width:70px}.sc-welcome .hello h1{font-size:20px}.sc-welcome .hello p{font-size:13px}.wx-banner .wx-art{font-size:44px}.sc-welcome .sc-teacher-photo{width:48px;height:48px;font-size:20px}}
+@media(max-width:480px){.sc-welcome .hello h1{white-space:normal}}
+.sc-home .sc-word-text b{font-size:clamp(22px,1.9vw,36px);line-height:1.1;overflow-wrap:anywhere}
+.sc-welcome .hello,.sc-home button.wx-banner{flex-shrink:0}
+@media(min-width:951px) and (max-width:1599px){.sc-home .sc-cards .sc-card{min-height:206px}.sc-lesson .sc-start{position:absolute;right:16px;bottom:16px;margin:0}.sc-word-picture{width:66px;height:66px}.sc-word-text p{font-size:13px}.sc-say{width:44px;height:44px}.sc-home .sc-period{padding:7px 10px 4px}.sc-home .sc-period b{font-size:16px}}
+@media(max-width:1200px) and (min-width:951px){.sc-attendance .sc-figure span{display:none}.sc-home .sc-attendance .sc-tile{font-size:12px;gap:4px}.sc-attendance .sc-tile b{font-size:19px}.wx-banner .wx-desc strong{font-size:16px}.sc-welcome .controls>button{padding:0 9px;font-size:13px}.sc-home .sc-welcome{gap:8px;padding:6px 10px}.sc-welcome .sc-teacher b{font-size:15px}.sc-home .sc-lesson .sc-start{position:static}.sc-home .sc-lesson .sc-teacher{max-width:none}.sc-word-day h2{font-size:13px;white-space:nowrap}.sc-word-day .sc-card-action{font-size:13px}.sc-home .sc-word-text b{font-size:18px}.sc-word-picture{width:52px;height:52px}.sc-word-body{gap:8px}.sc-word-buttons{gap:4px}.sc-home .sc-word-text p{display:none}}
+@media(min-width:1201px) and (max-width:1599px){.sc-lesson .sc-teacher{max-width:calc(100% - 190px)}}
+@media(min-width:951px) and (max-width:1599px){.sc-home .sc-word-text b.sc-long{font-size:19px}}
+@media(min-width:951px) and (max-width:1200px){.sc-home .sc-word-text b.sc-long{font-size:14px}}

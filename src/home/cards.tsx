@@ -1,8 +1,12 @@
 import { Users, Clock3, BookOpen, CalendarClock, LogIn, RefreshCw, ArrowRight, Play } from 'lucide-react';
+import { Avatar } from '../dashboard/Avatar';
+import type { Student } from '../dashboard/model';
+import { TeacherBadge } from './TeacherBadge';
 import { displayTime, NO_DATA_TEXT, type AttendanceStatus, type ClassDataState, type LessonStatus } from './homeModel';
 
 type AttendanceProps = {
   status: AttendanceStatus;
+  students: Student[];
   canTake: boolean;
   onTake: () => void;
   onList: (which: 'present' | 'absent') => void;
@@ -10,7 +14,14 @@ type AttendanceProps = {
   onRetry: () => void;
 };
 
-export function AttendanceCard({ status, canTake, onTake, onList, onSignIn, onRetry }: AttendanceProps) {
+/** Names under one heading. Nothing is shown for an empty group. */
+function NameList({ title, students, tone }: { title: string; students: Student[]; tone: string }) {
+  if (!students.length) return null;
+  return <><h3 className={`sc-status-${tone}`}>{title} · {students.length}</h3>
+    <ul>{students.map(s => <li key={s.id}><Avatar name={s.name} photo={s.photo} /><span>{s.name}{s.status === 'late' && <small>Late</small>}{s.status === 'leave' && <small>On leave</small>}{s.status === 'half_day' && <small>Half day</small>}</span></li>)}</ul></>;
+}
+
+export function AttendanceCard({ status, students, canTake, onTake, onList, onSignIn, onRetry }: AttendanceProps) {
   return <section className="sc-card sc-attendance" aria-label="Today's attendance">
     <h2><Users size={18} aria-hidden="true" />Attendance</h2>
     {status.kind === 'signed-out' && <>
@@ -38,6 +49,11 @@ export function AttendanceCard({ status, canTake, onTake, onList, onSignIn, onRe
         <span className="sc-tile sc-tile-late"><b>{status.late}</b>Late</span>
       </div>
       {(status.other > 0 || status.unmarked > 0) && <p className="sc-meta">{[status.other && `${status.other} on leave or half day`, status.unmarked && `${status.unmarked} not marked`].filter(Boolean).join(' · ')}</p>}
+      <div className="sc-names" role="region" aria-label="Student names" tabIndex={0}>
+        <NameList title="Absent" tone="absent" students={students.filter(s => s.status === 'absent')} />
+        <NameList title="Leave or half day" tone="other" students={students.filter(s => s.status === 'leave' || s.status === 'half_day')} />
+        <NameList title="Present" tone="present" students={students.filter(s => s.status === 'present' || s.status === 'late')} />
+      </div>
       {canTake && <button className="sc-link" onClick={onTake}>Edit attendance <ArrowRight size={16} /></button>}
     </>}
   </section>;
@@ -60,6 +76,7 @@ export function LessonCard({ status, partial, dataState, studentMode, onStart }:
       <p className="sc-lesson-time">{displayTime(status.current.start)} – {displayTime(status.current.end)}<span className="sc-meta"><Clock3 size={15} aria-hidden="true" />{status.remaining} min left</span></p>
       <div className="sc-progress" role="progressbar" aria-label="Lesson time used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(status.progress * 100)}><span style={{ width: `${status.progress * 100}%` }} /></div>
     </>}
+    {status.kind === 'now' && status.current.kind === 'lesson' && <TeacherBadge role={`${status.current.subject} teacher`} name={status.current.teacher} photo={status.current.teacherPhoto} />}
     {status.kind === 'between' && <p className="sc-meta">Next lesson starts in {status.startsIn} min</p>}
     {status.kind === 'holiday' && <p className="sc-meta">Enjoy the break. Classroom tools are still here.</p>}
     {status.kind === 'unknown' && dataState !== 'ready' && <p className="sc-meta">{NO_DATA_TEXT[dataState]}</p>}
@@ -75,6 +92,7 @@ export function NextCard({ status }: { status: LessonStatus }) {
     {next ? <>
       <p className="sc-next-title">{next.subject}</p>
       <p className="sc-next-time">{displayTime(next.start)}</p>
+      {next.kind === 'lesson' && <TeacherBadge role="Teacher" name={next.teacher} photo={next.teacherPhoto} />}
     </> : <p className="sc-card-copy">{status.kind === 'unknown' ? 'No timetable loaded' : 'Nothing else today'}</p>}
   </section>;
 }

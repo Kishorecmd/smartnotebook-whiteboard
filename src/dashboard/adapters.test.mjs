@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { attendanceFromERP, minimalStudents, teacherLessons, photoUrl, erpBase, ERP_BASE } from '../../server/classroom-adapter.mjs';
 import { weatherHandler } from '../../server/classroom-weather.mjs';
+import { wordHandler } from '../../server/classroom-word.mjs';
 it('discards unnecessary student fields and derives birthdays without exposing dates',()=>{const s=minimalStudents([{id:1,full_name:'Sample',date_of_birth:'2019-09-28',father_phone:'private',blood_group:'private',photo:'javascript:alert(1)'}],'09-28');expect(s).toEqual([{id:'1',name:'Sample',photo:null,birthday:true}]);});
 it('counts late as present and preserves unmarked/other categories',()=>{const a=attendanceFromERP({date:'2026-09-28',already_saved:true,data:[{student_id:1,full_name:'One',status:'present'},{student_id:2,full_name:'Two',status:'late'},{student_id:3,full_name:'Three',status:null},{student_id:4,full_name:'Four',status:'leave'}]});expect(a).toMatchObject({present:2,late:1,absent:0,unmarked:1,other:1,percentage:50});});
 it("reads the ERP's 'half day' status as half day, not unmarked",()=>{expect(attendanceFromERP({already_saved:true,data:[{student_id:1,full_name:'One',status:'half day'}]}).students[0].status).toBe('half_day');});
@@ -11,3 +12,23 @@ it('accepts only HTTPS or loopback HTTP ERP bases for forwarding teacher credent
 const response=()=>{const r={set:vi.fn(),status:vi.fn(),json:vi.fn()};r.status.mockReturnValue(r);return r;};
 it('caches public weather for 20 minutes and sends no private data',async()=>{let now=1;const fetch=vi.fn(async()=>({ok:true,json:async()=>({current:{temperature_2m:29,apparent_temperature:31,weather_code:2},daily:{temperature_2m_max:[32],temperature_2m_min:[24],precipitation_probability_max:[20]}})}));const h=weatherHandler(fetch,()=>now);await h({},response());await h({},response());expect(fetch).toHaveBeenCalledTimes(1);const [url,options]=fetch.mock.calls[0];expect(url.hostname).toBe('api.open-meteo.com');expect(options.headers).toBeUndefined();now+=21*60000;await h({},response());expect(fetch).toHaveBeenCalledTimes(2);});
 it('weather failure backs off without returning fabricated temperatures',async()=>{const fetch=vi.fn(async()=>{throw new Error('offline');});const h=weatherHandler(fetch,()=>100);const r=response();await h({},r);await h({},response());expect(r.status).toHaveBeenCalledWith(503);expect(r.json).toHaveBeenCalledWith({code:'WEATHER_UNAVAILABLE'});expect(fetch).toHaveBeenCalledTimes(1);});
+const reading = time => ({ ok: true, json: async () => ({ current: { time, temperature_2m: 24, apparent_temperature: 25, weather_code: 0, is_day: 0 }, daily: { temperature_2m_max: [32], temperature_2m_min: [23], precipitation_probability_max: [0] } }) });
+it('dates the weather by its reading, knows night, and refuses an old one', async () => {
+  const now = Date.parse('2026-12-27T14:40:00Z'); const r = response();
+  await weatherHandler(async () => reading('2026-12-27T20:00'), () => now)({}, r);
+  expect(r.json).toHaveBeenCalledWith(expect.objectContaining({ isDay: false, updatedAt: Date.parse('2026-12-27T14:30:00Z') }));
+  const old = response(); await weatherHandler(async () => reading('2026-12-26T20:00'), () => now)({}, old);
+  expect(old.status).toHaveBeenCalledWith(503);
+});
+it('gives one dictionary word with LMS addresses only, and keeps the last list when the LMS is down', async () => {
+  let now = 1; const word = { id: 'fox', word: 'Fox', definition: 'A wild animal.', image_webp: '/dictionary-media/words/fox/image.webp?v=fox-v2', audio_word: 'https://other.example/x.mp3', audio_def: '/dictionary-media/words/fox/definition.mp3' };
+  const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ words: [word] }) }));
+  const h = wordHandler(fetch, () => now); const get = async id => { const r = response(); await h({ params: { id } }, r); return r; };
+  const fox = { id: 'fox', word: 'Fox', meaning: 'A wild animal.', picture: 'https://lms.jaihind.school/dictionary-media/words/fox/image.webp?v=fox-v2', sayWord: null, sayMeaning: 'https://lms.jaihind.school/dictionary-media/words/fox/definition.mp3' };
+  expect((await get('fox')).json).toHaveBeenCalledWith(fox);
+  expect((await get('nothing')).status).toHaveBeenCalledWith(404);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  now += 61 * 60000; fetch.mockRejectedValue(new Error('offline'));
+  expect((await get('fox')).json).toHaveBeenCalledWith(fox);
+  await get('fox'); expect(fetch).toHaveBeenCalledTimes(2);
+});

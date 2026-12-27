@@ -5,12 +5,12 @@ export type Mapping = z.infer<typeof MappingSchema>;
 const PhotoSchema = z.string().regex(/^\/api\/classroom\/photo\/[a-f0-9]{32}$/).nullable();
 const StudentSchema = z.object({ id: z.string(), name: z.string().max(200), photo: PhotoSchema, birthday: z.boolean().optional(), status: z.enum(['present', 'absent', 'late', 'half_day', 'leave', 'unmarked']).optional() });
 export type Student = z.infer<typeof StudentSchema>;
-const PeriodSchema = z.object({ id: z.string(), subject: z.string(), start: z.string().nullable(), end: z.string().nullable(), teacher: z.string(), kind: z.enum(['lesson', 'break', 'lunch', 'eca', 'free']) });
+const PeriodSchema = z.object({ id: z.string(), subject: z.string(), start: z.string().nullable(), end: z.string().nullable(), teacher: z.string(), teacherPhoto: PhotoSchema.optional(), kind: z.enum(['lesson', 'break', 'lunch', 'eca', 'free']) });
 export type Period = z.infer<typeof PeriodSchema>;
 const ItemSchema = z.object({ title: z.string(), text: z.string(), public: z.boolean().optional(), subject: z.string().optional() });
 export const SnapshotSchema = z.object({ date: z.string(), updatedAt: z.number(), academicYearId: z.string(), teacher: z.string(), teacherPhoto: PhotoSchema.optional(), attendance: z.object({ date: z.string(), marked: z.boolean(), total: z.number(), present: z.number(), absent: z.number(), late: z.number(), unmarked: z.number(), other: z.number(), percentage: z.number().nullable(), students: z.array(StudentSchema) }), students: z.array(StudentSchema), timetable: z.object({ complete: z.boolean(), holiday: z.string().optional(), periods: z.array(PeriodSchema) }), homework: z.array(ItemSchema), notices: z.array(ItemSchema), events: z.array(ItemSchema).optional(), learning: z.string().optional() });
 export type Snapshot = z.infer<typeof SnapshotSchema>;
-export const WeatherSchema = z.object({ city: z.string(), temperature: z.number(), feelsLike: z.number(), code: z.number(), high: z.number(), low: z.number(), rain: z.number(), updatedAt: z.number() });
+export const WeatherSchema = z.object({ city: z.string(), temperature: z.number(), feelsLike: z.number(), code: z.number(), high: z.number(), low: z.number(), rain: z.number(), isDay: z.boolean().optional(), updatedAt: z.number() });
 export type Weather = z.infer<typeof WeatherSchema>;
 export function dateKey(now: number, timeZone: string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map(p => [p.type, p.value]));
@@ -36,11 +36,14 @@ export function classStudents(snapshot: Snapshot | null, presentOnly: boolean) {
   if (!presentOnly) return snapshot.students;
   return snapshot.attendance.marked ? snapshot.attendance.students.filter(s => s.status === 'present' || s.status === 'late') : [];
 }
-export function weatherCondition(code: number) {
-  if (code === 0) return 'Clear skies';
-  if (code <= 3) return 'Partly cloudy';
-  if (code <= 48) return 'Foggy';
-  if (code <= 67 || code >= 80 && code <= 82) return 'Rainy';
-  if (code >= 95) return 'Thunderstorms';
+export type Sky = 'Sunny' | 'Clear night' | 'Partly cloudy' | 'Cloudy' | 'Rainy' | 'Foggy' | 'Stormy' | 'Snowy';
+/** The sky in a child's words, from an Open-Meteo weather code. */
+export function skyFor(code: number, night = false): Sky {
+  if (code <= 1) return night ? 'Clear night' : 'Sunny';
+  if (code === 2) return 'Partly cloudy';
+  if (code === 45 || code === 48) return 'Foggy';
+  if (code >= 95) return 'Stormy';
+  if (code >= 71 && code <= 77 || code === 85 || code === 86) return 'Snowy';
+  if (code >= 51 && code <= 82) return 'Rainy';
   return 'Cloudy';
 }

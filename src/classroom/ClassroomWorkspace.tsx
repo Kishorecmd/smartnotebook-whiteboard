@@ -20,8 +20,9 @@ import { TakeAttendance } from '../dashboard/TakeAttendance';
 import { LiveClassContext, useClassroomData } from '../dashboard/data';
 import type { Mapping, Snapshot, Weather } from '../dashboard/model';
 import { HomeScreen } from '../home/HomeScreen';
-import { ClassSwitcher, MoreDialog, NavRail, SettingsDialog, StudentModeUnlock, StudentsDialog, SyncIndicator, WeatherChip, type RailTarget } from '../home/chrome';
-import { syncStatus, weatherStatus } from '../home/homeModel';
+import { ClassSwitcher, MoreDialog, NavRail, SettingsDialog, StudentModeUnlock, StudentsDialog, SyncIndicator, type RailTarget } from '../home/chrome';
+import { syncStatus } from '../home/homeModel';
+import { WeatherChip } from '../home/Weather';
 import { readStudentMode, writeStudentMode } from '../home/studentMode';
 import { levelForGrade, type Level } from '../games/logic';
 import type { GameId } from '../games/catalog';
@@ -187,7 +188,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
       <div className="cs-school-brand"><img src="/jaihind-school-logo.webp" alt="Jaihind International School logo"/><div><b>Jaihind International School</b><small>SMART CLASSROOM</small></div></div>
       {presenting ? mapping && <span className="sc-class-switch sc-class-static"><b>{mapping.grade} · {mapping.section}</b></span> : <ClassSwitcher data={live} onSetup={() => setConnection(true)} />}
       {!presenting && <SyncIndicator status={sync} onClick={() => setConnection(true)} />}
-      <WeatherChip status={weatherStatus(weather, now)} sample={!!preview} />
+      {!home && <WeatherChip weather={weather} now={now} sample={!!preview} />}
       <div className="sc-clock"><strong>{new Intl.DateTimeFormat('en-IN',{timeZone:timezone,hour:'numeric',minute:'2-digit',hour12:true}).format(now)}</strong><span>{new Intl.DateTimeFormat('en-IN',{timeZone:timezone,weekday:'short',day:'numeric',month:'short'}).format(now)}</span></div>
       {!presenting && <button className="sc-icon-button" aria-label="Settings" onClick={() => setSettingsOpen(true)}><Settings size={22} /></button>}
       {presenting
@@ -196,7 +197,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
     </header>
     {!presenting && <NavRail active={home ? 'home' : 'screens'} attendanceReady={attendanceReady} signedIn={!!live.session} onNavigate={navigate} onSignIn={() => setConnection(true)} />}
     <LiveClassContext.Provider value={{mapping,snapshot,presenting}}>
-    {home && <HomeScreen now={now} mapping={mapping} snapshot={snapshot} studentMode={presenting} studio={studio} data={live} preview={!!preview} onPreview={(...args)=>void showPreview(...args)} onStartLesson={onWhiteboard} onConnection={()=>setConnection(true)} onTakeAttendance={()=>setTaking(true)}/>}
+    {home && <HomeScreen now={now} mapping={mapping} snapshot={snapshot} weather={weather} studentMode={presenting} studio={studio} data={live} preview={!!preview} onPreview={(...args)=>void showPreview(...args)} onStartLesson={onWhiteboard} onConnection={()=>setConnection(true)} onTakeAttendance={()=>setTaking(true)}/>}
     {!home && !presenting && <div className="sc-screens-bar"><button className="cs-screen-switch" onClick={() => setPanel(panel === 'screens' ? 'none' : 'screens')}><span className="cs-screen-number">{workspace.screens.findIndex(s => s.id === screen.id) + 1}</span><span>{screen.title || 'Untitled screen'}</span><small>{workspace.screens.length} {workspace.screens.length === 1 ? 'screen' : 'screens'}</small></button><div className="sc-screens-actions"><button className="cs-template-link" onClick={() => setPanel(panel === 'backgrounds' ? 'none' : 'backgrounds')}><Image size={16} />Background</button><button className="cs-template-link" onClick={() => setPanel(panel === 'templates' ? 'none' : 'templates')}><LayoutTemplate size={16} />Templates<ArrowUpRight size={14} /></button></div></div>}
     <main className={`cs-stage ${home ? 'cs-widget-stage-hidden' : ''}`} ref={stage} aria-label="Classroom screen" inert={panel !== 'none'}>
       {screen.widgets.length === 0 && <div className="cs-empty"><Sparkles size={40} strokeWidth={1} /><h1>A little space.<br />A world of possibilities.</h1><p>Add a widget below, or start with a ready-made screen.</p><button className="cs-primary" onClick={() => setPanel('templates')}><LayoutTemplate size={17} />Explore templates</button></div>}

@@ -1,0 +1,63 @@
+/* Today's weather: from the school's Jaihind-Weather design. */
+.wx,.wx *{box-sizing:border-box}
+.wx{--sky:#9eddff;--ground:#e5f8ff;background:linear-gradient(145deg,var(--sky),var(--ground));color:#152358;font-family:Segoe UI,sans-serif}
+.wx-cloudy,.wx-rainy,.wx-stormy,.wx-foggy{--sky:#a9c4e9;--ground:#eef2ff}
+.wx-night{--sky:#243675;--ground:#495697;color:#fff}
+.wx button,.wx a{color:#20316d}
+.wx button{font:inherit;cursor:pointer;background:#fffffff2;border:none;border-radius:18px;padding:12px 18px;font-weight:700}
+.sc-home button.wx-banner,.wx-full section{justify-content:space-evenly;align-items:center;gap:1vw;display:flex}
+.sc-home button.wx-banner{border:2px solid #fff;border-radius:24px;min-height:96px;padding:4px 12px;box-shadow:0 4px 12px #37478f18}
+.wx-banner>b{color:#2543b4;background:#fff;border-radius:18px;padding:10px 15px}
+.wx-desc{text-align:left;flex-direction:column;font-size:16px;font-weight:700;line-height:1.25;display:flex}
+.wx-desc strong{letter-spacing:-.035em;font-size:clamp(21px,2.2vw,42px)}
+.wx-desc small{font-size:14px;font-weight:500}
+.wx-dialog{background:0 0;border:0;width:100vw;max-width:none;height:100vh;max-height:none;margin:auto;padding:0}
+.wx-dialog::backdrop{background:#172557}
+.wx-full{flex-direction:column;justify-content:space-evenly;gap:1.4vh;min-height:100vh;padding:2vh 4vw;font-size:clamp(16px,1.5vw,24px);display:flex}
+.wx-full header,.wx-full footer,.wx-pick,.wx-stats{align-items:center;gap:1vw;display:flex}
+.wx-full header div{letter-spacing:.06em;margin-right:auto;font-size:.8em;font-weight:700}
+.wx-full header b{letter-spacing:0;font-size:1.5em}
+.wx-full section{justify-content:center;gap:5vw}
+.wx-full .wx-desc{font-size:clamp(21px,2.4vw,48px)}
+.wx-full .wx-desc strong{font-size:clamp(32px,5.3vw,110px)}
+.wx-full .wx-desc small{font-size:.68em}
+.wx-full h2{text-align:center;color:inherit;margin:0;font-size:clamp(22px,2.4vw,46px);line-height:1.2}
+.wx-full footer{justify-content:space-between;font-size:.85em}
+.wx-full footer a{color:inherit}
+.wx-pick button,.wx-stats div{text-align:center;border-radius:20px;flex:1;align-self:stretch;justify-items:center;padding:8px 2px;font-size:clamp(14px,1.42vw,25px);line-height:1.25;display:grid}
+.wx-pick button[aria-pressed=true]{background:#ffea94;box-shadow:0 0 0 4px #384bc6}
+.wx-stats div{color:#223667;background:#ffffffc9}
+.wx-stats b{font-size:1.65em}
+.wx-art{vertical-align:middle;flex:none;width:1.4em;height:1em;font-size:82px;display:inline-block;position:relative}
+.wx-full section .wx-art{font-size:min(26vh,23vw)}
+.wx-pick .wx-art{font-size:min(8vh,8vw)}
+.wx-art span,.wx-art i,.wx-art b{display:block;position:absolute}
+.wx-sun,.wx-moon,.wx-question{background:radial-gradient(circle at 35% 26%,#fff699,#ffcf32 52%,#ff9222);border-radius:50%;width:.64em;height:.64em;top:15%;left:26%;box-shadow:0 0 .14em #fff4ae}
+.wx-sun:before{content:"";background:repeating-conic-gradient(#ffb218 0 9deg,transparent 9deg 30deg);border-radius:50%;animation:24s linear infinite wx-turn;position:absolute;inset:-24%;-webkit-mask:radial-gradient(#0000 54%,#000 55%);mask:radial-gradient(#0000 54%,#000 55%)}
+.wx-sun i{background:#4f351d;border-radius:50%;width:10%;height:15%;top:38%;left:27%;box-shadow:.23em 0 #4f351d}
+.wx-sun:after{content:"";background:#713221;border-radius:0 0 100% 100%;width:24%;height:13%;position:absolute;top:57%;left:38%}
+.wx-moon{clip-path:polygon(0 0,55% 0,41% 20%,40% 37%,49% 56%,66% 67%,100% 66%,100% 100%,0 100%);background:#fff7cc}
+.wx-question{text-align:center;color:#424283;background:#fff;width:1.15em;height:1.15em;font:700 .65em/1.15 sans-serif;animation:3s ease-in-out infinite alternate wx-drift;left:23%}
+.wx-cloud{filter:drop-shadow(0 .035em .025em #475eb933);background:linear-gradient(#fff,#ccdefa);border-radius:1em;width:65%;height:29%;animation:3s ease-in-out infinite alternate wx-drift;top:40%;left:18%}
+.wx-cloud:before,.wx-cloud:after{content:"";background:#fff;border-radius:100% 100% 0 0;width:42%;height:82%;position:absolute;bottom:85%;left:17%}
+.wx-cloud:after{width:30%;height:55%;left:54%}
+.wx-art-partly .wx-cloud{top:55%;left:31%}
+.wx-art-partly .wx-sun,.wx-art-partly .wx-moon{top:11%;left:12%}
+.wx-drop,.wx-snow{background:#237aea;border-radius:1em;width:2.4%;height:13%;animation:1.3s linear infinite wx-fall;top:68%}
+.wx-snow{background:#fff;width:5%;height:7%;animation-duration:2.5s;box-shadow:0 0 2px #6183df}
+.wx-art .wx-bolt{color:#ffc413;font:700 .45em/1 Arial;animation:2s ease-in-out infinite alternate wx-drift;top:51%;left:45%}
+.wx-fog{background:#899fc2;border-radius:1em;width:65%;height:5%;animation:2s ease-in-out infinite alternate-reverse wx-drift;top:76%;left:15%;box-shadow:.12em .1em #899fc2}
+@keyframes wx-turn{ to{transform:rotate(360deg)}
+}
+@keyframes wx-drift{0%{transform:translate(-6%)}
+to{transform:translate(6%)}
+}
+@keyframes wx-fall{0%{opacity:0;transform:translateY(-40%)}
+30%{opacity:1}
+to{opacity:0;transform:translate(-.07em,165%)}
+}
+.wx-paused .wx-art *,.wx-paused .wx-art :before,.wx-pick .wx-art *,.wx-pick .wx-art :before{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.wx-art *,.wx-art :before{animation:none!important}
+}
+
+@media (max-width:800px){.wx-pick{grid-template-columns:repeat(4,1fr);gap:8px;display:grid}.wx-pick .wx-art{font-size:9vw}.wx-full header,.wx-full footer{flex-wrap:wrap;gap:8px}.wx-full header button{padding:10px}.wx-full section{gap:2vw}.wx-full .wx-desc{font-size:18px}.wx-full .wx-desc strong{font-size:7vw}.wx-full .wx-desc small{font-size:14px}}

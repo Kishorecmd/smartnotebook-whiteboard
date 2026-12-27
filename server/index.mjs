@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { weatherHandler } from './classroom-weather.mjs';
+import { wordHandler } from './classroom-word.mjs';
 import { classroomRouter } from './classroom.mjs';
 import { erpBase } from './classroom-adapter.mjs';
 import { lmsConfig } from './classroom-lms.mjs';
@@ -69,6 +70,7 @@ const myBoards = process.env.MY_BOARDS_ENABLED === '1' ? lmsConfig() : null;
 app.use('/api/boards', boardsRouter({ lms: myBoards }));
 app.use(express.json({ limit: '6mb', type: 'application/json' }));
 app.get('/api/classroom/weather', weatherHandler());
+app.get('/api/classroom/word/:id', wordHandler());
 const classroomErpBase = erpBase(process.env.CLASSROOM_ERP_BASE_URL || undefined);
 app.use('/api/classroom', classroomRouter({ base: classroomErpBase }));
 

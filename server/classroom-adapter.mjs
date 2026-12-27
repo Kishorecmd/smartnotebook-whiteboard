@@ -47,6 +47,14 @@ export function attendanceFromERP(payload, base) {
 export function teacherLessons(payload, mapping, weekday, teacher) {
   return (payload.data?.[weekday] || []).filter(r => String(r.class_id) === mapping.classId && String(r.section_id) === mapping.sectionId).map(r => ({ id: String(r.period), subject: clean(r.subject_name || r.period_label || 'Lesson'), start: /^\d\d:\d\d/.test(r.start_time || '') ? r.start_time.slice(0, 5) : null, end: /^\d\d:\d\d/.test(r.end_time || '') ? r.end_time.slice(0, 5) : null, teacher, kind: 'lesson' }));
 }
+/** The class's whole day from teacher-app/class-day: every subject teacher, and the breaks. */
+export function classDayPeriods(payload, base) {
+  const time = value => /^\d\d:\d\d/.test(value || '') ? value.slice(0, 5) : null;
+  return (Array.isArray(payload?.data) ? payload.data : []).map(r => {
+    const rest = r.is_break === true, label = clean(r.label);
+    return { id: `${rest ? 'break-' : ''}${Number(r.period)}`, subject: clean(r.subject_name) || label || 'Lesson', start: time(r.start_time), end: time(r.end_time), teacher: rest ? '' : clean(r.teacher_name), teacherPhoto: rest ? null : photoUrl(r.teacher_photo, base), kind: !rest ? 'lesson' : /lunch/i.test(label) ? 'lunch' : 'break' };
+  });
+}
 export function dayParts(now, timezone = 'Asia/Kolkata') {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'long' }).formatToParts(now).map(p => [p.type, p.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, weekday: parts.weekday };
