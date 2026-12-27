@@ -1,3 +1,4 @@
+import { graphPaper } from '../canvas/graphPaper';
 import { AnimatedPicture } from './AnimatedPicture';
 import { CoordinateTransformer } from './CoordinateTransformer';
 import { StrokeRenderer } from './StrokeRenderer';
@@ -1229,7 +1230,9 @@ export class CanvasRenderer {
 
     ctx.save();
 
-    if (this.backgroundType === 'handwriting') {
+    if (this.backgroundType === 'graph') {
+      graphPaper(ctx, bounds, zoom);
+    } else if (this.backgroundType === 'handwriting') {
       const guide = 24;
       const band = guide * 4;
       const firstBand = Math.floor(bounds.minY / band) * band;

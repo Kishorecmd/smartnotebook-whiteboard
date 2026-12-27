@@ -1,3 +1,4 @@
+import { protractorFrame, relativePoint } from '../teaching-tools/maths';
 import { Point, TeachingToolObject } from '../types';
 import { rotatePoint } from '../utils/math.utils';
 import type { WhiteboardEngine } from './WhiteboardEngine';
@@ -20,20 +21,13 @@ export class RulerSnapper {
 
   private SNAP_ACTIVATION_DISTANCE = 20;
   private SNAP_RELEASE_DISTANCE = 30;
-  private PROTRACTOR_RADIUS = 200;
+
 
   constructor(private engine: WhiteboardEngine) {}
 
   public setConfig(activation: number, release: number) {
     this.SNAP_ACTIVATION_DISTANCE = activation;
     this.SNAP_RELEASE_DISTANCE = release;
-  }
-
-  private getProtractorCenter(p: TeachingToolObject) {
-    return {
-      x: p.x + p.width / 2,
-      y: p.y + p.height - 30, // crosshair center
-    };
   }
 
   private updateProtractorData(id: string, data: any) {
@@ -59,13 +53,13 @@ export class RulerSnapper {
     );
 
     for (const p of protractors) {
-      const center = this.getProtractorCenter(p);
-      const localPoint = rotatePoint(worldPoint, center, -(p.rotation || 0));
+      const { radius } = protractorFrame(p);
+      const localPoint = relativePoint(worldPoint, p);
       const distFromCenter = Math.sqrt(localPoint.x * localPoint.x + localPoint.y * localPoint.y);
 
       // Hit center or arc (Angle Selection Mode)
-      if (distFromCenter < 40 || (Math.abs(distFromCenter - this.PROTRACTOR_RADIUS) < this.SNAP_ACTIVATION_DISTANCE && localPoint.y <= 20)) {
-        let angle = Math.atan2(localPoint.y, localPoint.x);
+      if (distFromCenter < Math.min(40, radius / 4) || (Math.abs(distFromCenter - radius) < (p.toolData?.snapDistance ?? this.SNAP_ACTIVATION_DISTANCE) && localPoint.y <= 20)) {
+        let angle = Math.atan2(Math.min(0, localPoint.y), localPoint.x);
         angle = this.snapAngle(angle, p.toolData?.angleSnap ?? 1);
 
         this.angleSelectors.set(pointerId, { rulerId: p.id, isProtractor: true });
@@ -81,9 +75,8 @@ export class RulerSnapper {
     if (selector && selector.isProtractor) {
       const p = this.engine.getObjects().find(o => o.id === selector.rulerId) as TeachingToolObject;
       if (p) {
-        const center = this.getProtractorCenter(p);
-        const localPoint = rotatePoint(worldPoint, center, -(p.rotation || 0));
-        let angle = Math.atan2(localPoint.y, localPoint.x);
+        const localPoint = relativePoint(worldPoint, p);
+        let angle = Math.atan2(Math.min(0, localPoint.y), localPoint.x);
         angle = this.snapAngle(angle, p.toolData?.angleSnap ?? 1);
         this.updateProtractorData(p.id, { selectedAngle: angle });
       }
@@ -208,7 +201,7 @@ export class RulerSnapper {
   }
 
   private projectToProtractor(p: Point, protractor: TeachingToolObject) {
-    const center = this.getProtractorCenter(protractor);
+    const center = protractorFrame(protractor).center;
     const localPoint = rotatePoint(p, center, -(protractor.rotation || 0));
 
     const selectedAngle = protractor.toolData?.selectedAngle;
@@ -248,7 +241,7 @@ export class RulerSnapper {
 
     // Default snap to the baseline through the crosshair if no angle is chosen yet
     const straightDistance = Math.abs(rel.y);
-    if (straightDistance < 50) {
+    if (Math.abs(rel.x) <= protractorFrame(protractor).radius && straightDistance < 50) {
       const projectedLocal = {
         x: localPoint.x,
         y: center.y,
@@ -273,7 +266,8 @@ export class RulerSnapper {
     const localPoint = rotatePoint(p, center, -(ruler.rotation || 0));
 
     const edgeY = ruler.y;
-    let edgeX = localPoint.x;
+    if (localPoint.x < ruler.x || localPoint.x > ruler.x + ruler.width) return null;
+    const edgeX = localPoint.x;
 
     const projectedLocal = { x: edgeX, y: edgeY };
     

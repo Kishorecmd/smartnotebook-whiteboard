@@ -2,6 +2,8 @@ import { Baseline } from 'lucide-react';
 import { TeachingToolRegistry } from '../TeachingToolRegistry';
 import { TeachingToolObject, Point, BoundingBox } from '../../types';
 
+import { protractorFrame } from '../maths';
+
 const PROTRACTOR_RADIUS = 200;
 const PROTRACTOR_WIDTH = PROTRACTOR_RADIUS * 2;
 const PROTRACTOR_HEIGHT = PROTRACTOR_RADIUS + 30; // some extra space for base
@@ -57,8 +59,9 @@ export const registerProtractorTool = () => {
 
     renderer: (ctx: CanvasRenderingContext2D, obj: TeachingToolObject, _zoom: number) => {
       ctx.save();
-      ctx.translate(obj.x, obj.y);
-      ctx.scale(obj.width / PROTRACTOR_WIDTH, obj.height / PROTRACTOR_HEIGHT);
+      const { scale, pivot } = protractorFrame(obj);
+      ctx.translate(pivot.x - 200 * scale, pivot.y - 115 * scale);
+      ctx.scale(scale, scale);
       const x = 0, y = 0, width = PROTRACTOR_WIDTH, height = PROTRACTOR_HEIGHT;
       const centerX = x + width / 2;
       const centerY = y + height - 30; // base is 30px from bottom
