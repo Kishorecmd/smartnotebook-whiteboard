@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
 import { existsSync } from 'node:fs'
+import { OLDEST_BROWSERS, olderBrowserStyles } from './older-browsers.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -11,6 +12,7 @@ export default defineConfig({
   plugins: [
     react(), 
     tailwindcss(),
+    olderBrowserStyles(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
@@ -66,6 +68,9 @@ export default defineConfig({
       }
     })
   ],
+  // Smart TVs keep the browser they were sold with, so the board is built for browsers that are some years old.
+  build: { target: OLDEST_BROWSERS, cssTarget: OLDEST_BROWSERS },
+  worker: { format: 'es' },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

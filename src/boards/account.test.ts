@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 // The PDF reader needs a real browser, and nothing here opens a PDF.
-vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }));
+vi.mock('../media/pdf/pdfjs', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }));
 
 const memory = new Map<string, string>();
 vi.stubGlobal('localStorage', {

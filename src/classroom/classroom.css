@@ -58,3 +58,5 @@
 @keyframes cs-name-land{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 @keyframes cs-name-spark{0%{opacity:0;transform:translateY(10px) scale(.4) rotate(0)}40%{opacity:1}100%{opacity:0;transform:translateY(-26px) scale(1.2) rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){.cs-pick,.cs-picked,.cs-pick::before,.cs-pick::after,.cs-picked::before,.cs-picked::after{animation:none!important}}
+/* Browsers before Chrome 88 have no aspect-ratio. */
+@supports not (aspect-ratio:1){.cs-spinner-wheel-wrap{height:240px}}
