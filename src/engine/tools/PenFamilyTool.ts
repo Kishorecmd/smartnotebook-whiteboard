@@ -74,6 +74,28 @@ export class PenFamilyTool implements ITool {
     return { ...point, pressure: readPointerPressure(e) };
   }
 
+  private appendPoint(active: ActiveStroke, point: Point, e: PointerEvent, lifting = false): void {
+    const last = active.points[active.points.length - 1];
+    const dx = point.x - last.x;
+    const dy = point.y - last.y;
+    const distance = Math.hypot(dx, dy);
+    const variable = active.preset.renderMode === 'tapered' || active.preset.renderMode === 'nib';
+    // Pointer-up often repeats the last coordinate with zero pressure. Repeating
+    // it would widen a light stroke and lose the final calligraphy nib angle.
+    if (variable && distance < 0.001) return;
+    const next = this.pointWithPressure(point, e);
+    if (variable && e.pointerType === 'pen' && lifting && !e.pressure) {
+      next.pressure = last.pressure;
+    } else if (active.preset.id === 'fountain' && e.pointerType !== 'pen' && !active.snapped) {
+      // Simulate nib pressure only for devices without a pressure signal.
+      // Smooth by distance so sparse and dense pointer events behave alike.
+      const target = 0.42 + 0.33 * dy / distance;
+      const previous = last.pressure ?? 0.5;
+      next.pressure = previous + (target - previous) * (1 - Math.exp(-distance / 4));
+    }
+    active.points.push(next);
+  }
+
   private pushPreview(engine: WhiteboardEngine, pointerId: number, active: ActiveStroke): void {
     engine.getRenderer().setActiveStroke(pointerId, {
       tool: active.preset.legacyTool,
@@ -222,8 +244,8 @@ export class PenFamilyTool implements ITool {
       ? engine.getRulerSnapper().snapPoint(worldPoint, e.pointerId, e.shiftKey)
       : { ...worldPoint };
 
-    active.points.push(this.pointWithPressure(snapped, e));
     active.snapped ||= snapped.isSnapped;
+    this.appendPoint(active, snapped, e);
     this.watchForHold(engine, e.pointerId, active, snapped);
     if (!active.shape) this.pushPreview(engine, e.pointerId, active);
   }
@@ -261,7 +283,7 @@ export class PenFamilyTool implements ITool {
     const snapped: SnappedPoint = active.preset.supportsSnapping
       ? engine.getRulerSnapper().snapPoint(worldPoint, e.pointerId, e.shiftKey)
       : { ...worldPoint };
-    active.points.push(this.pointWithPressure(snapped, e));
+    this.appendPoint(active, snapped, e, true);
 
     engine.getRenderer().setActiveStroke(e.pointerId, null);
 

@@ -115,7 +115,7 @@ export class PenRenderer {
 
     // A flat nib also needs its joints filled, or thin gaps open up on curves.
     const nib = preset.renderMode === 'nib';
-    if (nib || opacity < 1) {
+    if (nib || preset.id === 'fountain' || opacity < 1) {
       fillRibbon(ctx, vertices, !nib);
       return;
     }

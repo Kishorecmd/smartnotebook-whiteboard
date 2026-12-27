@@ -27,7 +27,7 @@ function recorder() {
   return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
 }
 
-function setup(overrides: Partial<ToolSettings> = {}) {
+function setup(overrides: Partial<ToolSettings> = {}, pointerType = "mouse") {
   const objects: WhiteboardObject[] = [];
   const faded: FreehandStroke[] = [];
   const settings = { tool: 'pen', activePenId: 'fine', color: '#0f172a', holdForShape: true, magicPenMode: 'ink', magicPenDuration: 3000, magicPenMagnification: 2, ...overrides } as ToolSettings;
@@ -43,7 +43,7 @@ function setup(overrides: Partial<ToolSettings> = {}) {
     setSpotlight: vi.fn(), setMagnifier: vi.fn(),
   };
   const tool = new PenFamilyTool();
-  const event = { pointerId: 1, pointerType: 'mouse', shiftKey: false } as PointerEvent;
+  const event = { pointerId: 1, pointerType, shiftKey: false } as PointerEvent;
   const board = engine as unknown as WhiteboardEngine;
   const draw = (points: Point[], hold = 0) => {
     tool.onPointerDown(points[0], points[0], event, board);
@@ -51,7 +51,7 @@ function setup(overrides: Partial<ToolSettings> = {}) {
     if (hold) vi.advanceTimersByTime(hold);
     tool.onPointerUp(points[points.length - 1], points[points.length - 1], event, board);
   };
-  return { engine, objects, faded, draw };
+  return { engine, objects, faded, draw, event, tool, board };
 }
 
 const line = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, y: 100 + Math.sin(i) }));
@@ -217,5 +217,44 @@ describe('wax crayon', () => {
     expect(mean(classic)).toBeGreaterThan(mean(soft) + 25);
     expect(mean(heavy)).toBeGreaterThan(mean(classic) + 25);
     expect(new Set(heavy).size).toBeGreaterThan(20);
+  });
+});
+
+describe('Fountain input', () => {
+  it.each(['mouse', 'touch'])('gives %s a thinner upstroke and a fuller downstroke', pointer => {
+    const { objects, draw } = setup({ activePenId: 'fountain' }, pointer);
+    draw([{ x: 0, y: 80 }, { x: 12, y: 0 }, { x: 24, y: 80 }]);
+    const stroke = objects[0] as FreehandStroke;
+    expect(stroke.points).toHaveLength(3);
+    expect(stroke.points[1].pressure).toBeLessThan(0.2);
+    expect(stroke.points[2].pressure).toBeGreaterThan(0.7);
+    const { ctx, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, stroke);
+    expect(calls).toMatchObject([{ op: 'fill', alpha: 1 }]);
+  });
+
+  it('uses real stylus pressure and keeps a thin finish after release', () => {
+    const { objects, event, tool, board } = setup({ activePenId: 'fountain' }, 'pen');
+    const start = { x: 0, y: 0 }, end = { x: 20, y: 80 };
+    tool.onPointerDown(start, start, { ...event, pressure: 0.9 }, board);
+    tool.onPointerMove(end, end, { ...event, pressure: 0.08 }, board);
+    tool.onPointerUp(end, end, { ...event, pressure: 0 }, board);
+    expect((objects[0] as FreehandStroke).points.map(p => p.pressure)).toEqual([0.9, 0.08]);
+  });
+});
+
+describe('pen family drawing and replay', () => {
+  it.each(BUILT_IN_PENS.map(p => p.id))('draws and replays %s with the selected ink and width', activePenId => {
+    const { draw, objects, faded } = setup({ activePenId, penSizeOverride: 7, penColorOverride: '#2158ce' });
+    draw(line);
+    const strokes = [...objects, ...faded] as FreehandStroke[];
+    expect(strokes).toHaveLength(1);
+    const stroke = strokes[0];
+    expect(stroke).toMatchObject({ penId: activePenId, color: '#2158ce', width: 7 });
+    const { ctx, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, stroke);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(c => c.alpha > 0 && c.alpha <= 1)).toBe(true);
+    expect(ctx.globalAlpha).toBe(1);
   });
 });
