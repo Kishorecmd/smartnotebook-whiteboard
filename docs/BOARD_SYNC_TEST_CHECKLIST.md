@@ -1,11 +1,71 @@
-# My boards: test checklist for a real phone, tablet and TV
+# Whiteboard and My boards: test checklist for a real phone, tablet and TV
 
-Allow about an hour. Tick each box, or write what happened instead.
+Tick each box, or write what happened instead.
+
+- **Part 1** checks the new whiteboard, the admissions presentation, older TVs and PDF slides. It needs **no sign-in**, so do it before the release, over the school Wi-Fi (step 0 of BOARD_SYNC_RELEASE.md says how).
+- **Part 2** checks My boards. It can only be done after the release. Allow about an hour.
+
+| | Device and browser | Tester | Date |
+|---|---|---|---|
+| Phone | | | |
+| Tablet | | | |
+| Newest TV | | | |
+| Oldest TV | | | |
+
+# Part 1: new whiteboard, no sign-in
+
+You need a PDF of three or more pages, with upright and wide pages if you can. Use one with no student names.
+
+## A. Older TVs (start with the oldest TV)
+
+- [ ] Write down the TV model and year: ____________________. If you can, open `https://www.whatismybrowser.com` on the TV and write down the browser version: __________
+- [ ] Open the whiteboard address. The home page appears, not a blank page.
+- [ ] A yellow message "This browser is too old for the whiteboard" is **not** shown. If it is, the TV is older than the whiteboard supports: use a laptop or an Android box with that TV.
+- [ ] The buttons, colours and text look the same as on a new laptop. Nothing overlaps or is cut off.
+- [ ] Open the board. Draw with the pen, rub it out, write some text, add a shape and a picture.
+- [ ] Play one game from the classroom page, and spin the spinner.
+- [ ] Sound plays from a game or a sound card.
+- [ ] Repeat these on every other TV model in the school.
+
+If the page is blank, photograph it and write down the model and browser version. That is what is needed to fix it.
+
+## B. The easier whiteboard (phone, tablet and TV)
+
+- [ ] Every button can be reached and pressed, by finger on the phone and tablet, and by touch, mouse or remote on the TV.
+- [ ] Turn the phone and tablet upright and sideways. The tools stay on the screen.
+- [ ] Add pages and turn them. Tap **Fit page**: everything on the page is visible above the toolbars.
+- [ ] Tap **Present**, turn the pages, and leave again.
+- [ ] The words on the TV can be read from the back of the room.
+
+## C. PDF slides (phone, tablet and TV)
+
+- [ ] On an empty board, open the menu (three lines) > **Add pictures or a PDF**, pick the PDF, and choose **Import as Slides**.
+- [ ] The whole page is visible, above the toolbars. (The board opens on the **last** PDF page. This is how it works today.)
+- [ ] Turn back through every page. Each one is completely visible, and the words are sharp enough to read.
+- [ ] Write on a slide, turn the page and come back. The writing is still in the right place.
+- [ ] In **Pages**, duplicate a slide, delete the copy, then tap **Undo**. The slide is completely visible each time.
+- [ ] On a new board, choose **Import to Canvas** instead. All the pages are on one board, one under another.
+
+## D. Admissions presentation (TV, tablet and phone)
+
+- [ ] On the board, tap **Admissions**. It opens in a new tab, on the Welcome chapter.
+- [ ] **Next** can be seen without scrolling, on every chapter and every device.
+- [ ] Go through all 8 chapters with **Next**: Welcome, Your priorities, Classroom, Try learning, Beyond marks, Questions, Learning example, Visit.
+- [ ] Tap chapter numbers in the bar. Each one opens the right chapter, including the last.
+- [ ] In Presentation settings (the sliders button at the top), turn on **Sound** and **Guided narration**. Listen to Welcome, Classroom, Kindergarten and Cambridge Primary. The words are right for the school, clear and loud enough. The other chapters have no recording.
+- [ ] In Try learning, try all three stages. Trace the letter s with a finger.
+- [ ] Every photograph loads and may be shown to the public.
+- [ ] Everything it says about the school is true today: class size, school hours, buses, safety, the parent app and the learning programmes.
+- [ ] On the Visit chapter, the visit, admissions, email and phone links are right, and scanning the QR code with a phone opens the school website.
+- [ ] Tap the Jaihind name at the top. It goes back to Smartnotebook.
+
+# Part 2: My boards
 
 ## Before you start
 
 **These tests need the new version on the live sites.** Sign-in works only on whiteboard.jaihind.school, so it cannot be tried on real devices earlier. Choose a time with no lessons: once `MY_BOARDS_ENABLED=1` is set, every teacher can see the feature.
 
+- [ ] Part 1 has passed.
 - [ ] ERP, then LMS, then whiteboard are released, and `MY_BOARDS_ENABLED=1` is set on the whiteboard server.
 - [ ] `https://whiteboard.jaihind.school/api/health` shows `"myBoards":true`.
 
@@ -14,12 +74,6 @@ You need:
 - One parent account.
 - A phone, a tablet and the classroom TV. Use the **browser**; the Android app does not have this feature yet.
 - Test boards only, with no student names or marks.
-
-| | Device and browser | Tester | Date |
-|---|---|---|---|
-| Phone | | | |
-| Tablet | | | |
-| TV | | | |
 
 **Stop and report at once** if anyone sees another teacher's boards, or if any work is lost.
 
