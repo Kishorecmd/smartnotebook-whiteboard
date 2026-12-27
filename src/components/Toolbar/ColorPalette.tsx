@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Pipette, Check } from 'lucide-react';
+import { isDarkColour } from '../../utils/color.utils';
 
 interface ColorPaletteProps {
   selectedColor: string;
@@ -57,13 +58,7 @@ export const ColorPalette: React.FC<ColorPaletteProps> = ({
               aria-label={`Select color ${color}`}
             >
               {isSelected && (
-                <Check
-                  className={`w-4 h-4 stroke-[3] ${
-                    color.toLowerCase() === '#ffffff' || color.toLowerCase() === '#eab308'
-                      ? 'text-slate-900'
-                      : 'text-white'
-                  }`}
-                />
+                <Check className="w-4 h-4" strokeWidth={3} color={isDarkColour(color) ? '#ffffff' : '#0f172a'} />
               )}
             </button>
           );
