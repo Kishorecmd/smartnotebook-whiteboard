@@ -41,6 +41,7 @@ function setup(overrides: Partial<ToolSettings> = {}, pointerType = "mouse") {
     addObject: (object: WhiteboardObject) => objects.push(object),
     commitHandwritingStroke: (stroke: FreehandStroke) => objects.push(stroke),
     addTransientStroke: (stroke: FreehandStroke) => faded.push(stroke),
+    getMagicFocus: () => null,
     getSpotlightRadius: () => 150, getMagnifierRadius: () => 150,
     setSpotlight: vi.fn(), setMagnifier: vi.fn(),
   };
@@ -153,6 +154,39 @@ describe('large sizes', () => {
 });
 
 describe('Magic Pen', () => {
+  const circle = Array.from({ length: 41 }, (_, i) => ({
+    x: 120 + 80 * Math.cos(i * Math.PI / 20), y: 100 + 80 * Math.sin(i * Math.PI / 20),
+  }));
+  it('turns a circle into a spotlight without leaving ink', () => {
+    const { engine, draw, objects, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
+    draw(circle);
+    expect(engine.setSpotlight).toHaveBeenCalledWith({ x: 120, y: 100 }, 80);
+    expect([...objects, ...faded]).toHaveLength(0);
+  });
+  it('magnifies a box at the selected zoom', () => {
+    const { engine, draw, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto', magicPenMagnification: 4 });
+    draw([{x:0,y:0},{x:180,y:0},{x:180,y:100},{x:0,y:100},{x:0,y:0}]);
+    expect(engine.setMagnifier).toHaveBeenCalledWith({ x: 90, y: 50 }, 90, 4);
+    expect(faded).toHaveLength(0);
+  });
+  it('keeps small loops and ordinary writing as fading ink', () => {
+    const { draw, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
+    draw(circle.map(({x,y}) => ({x:x/5,y:y/5})));
+    draw(line);
+    expect(faded).toHaveLength(2);
+  });
+  it('moves, resizes and closes focus without marking the page', () => {
+    const { engine, draw, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
+    Object.assign(engine, { getMagicFocus: () => ({ mode: 'spotlight', center: {x:100,y:100}, radius:80 }) });
+    draw([{x:110,y:100},{x:150,y:120}]);
+    expect(engine.setSpotlight).toHaveBeenLastCalledWith({x:140,y:120},80);
+    draw([{x:180,y:100},{x:220,y:100}]);
+    expect(engine.setSpotlight).toHaveBeenLastCalledWith({x:100,y:100},120);
+    draw([{x:100,y:100}]);
+    expect(engine.setSpotlight).toHaveBeenLastCalledWith(null);
+    expect(faded).toHaveLength(0);
+  });
+
   it('draws ink in the chosen colour and size that fades after the chosen time', () => {
     const { objects, faded, draw } = setup({ activePenId: 'magic', magicPenDuration: 1000, penColorOverride: '#dc2626', penSizeOverride: 12 });
     draw(line);

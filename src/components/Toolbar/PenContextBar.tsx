@@ -9,6 +9,7 @@ import { saveHoldForShape } from '../../store/slices/toolSlice';
 import { isDarkColour } from '../../utils/color.utils';
 
 const MAGIC_MODES = [
+  { mode: 'auto', label: 'Auto' },
   { mode: 'ink', label: 'Ink' },
   { mode: 'highlight', label: 'Highlight' },
   { mode: 'spotlight', label: 'Spotlight' },
@@ -81,7 +82,8 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     : ['#0f172a', '#dc2626', '#2563eb', '#059669', '#d97706', '#7c3aed', ...recentColors.slice(0, 3)];
 
   // The spotlight and magnifier draw nothing, so colour and size would do nothing.
-  const inks = preset.id !== 'magic' || toolSettings.magicPenMode === 'ink' || toolSettings.magicPenMode === 'highlight';
+  const auto = preset.id === 'magic' && toolSettings.magicPenMode === 'auto';
+  const inks = auto || preset.id !== 'magic' || toolSettings.magicPenMode === 'ink' || toolSettings.magicPenMode === 'highlight';
 
   const applyColor = (next: string) => {
     setPenColor(next);
@@ -106,6 +108,7 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
         setView('ink');
         typeButton.current?.focus({ preventScroll: true });
       }} /> : !settings ? <>
+      {auto && <small>Circle to spotlight · Draw a box to zoom</small>}
       {/* Colour */}
       <div className="cp-colours" role="group" aria-label="Ink colours">
         {Array.from(new Set(swatches.map(c => c.toLowerCase()))).map((swatch) => (
@@ -218,7 +221,7 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       {preset.id === 'magic' && (
         <div className="mt-2 flex flex-col gap-2 rounded-xl bg-slate-800/50 p-2 border border-slate-700/50">
           <span className="text-xs font-semibold text-slate-400">Mode</span>
-          <div className="pen-choices grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="pen-choices grid grid-cols-3 gap-1.5">
             {MAGIC_MODES.map(({ mode, label }) => (
               <button
                 key={mode}
@@ -231,18 +234,29 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
             ))}
           </div>
 
+          {(auto || !inks) && <small>Drag to move · Drag the rim to resize · Tap inside to close</small>}
+          {(auto || toolSettings.magicPenMode === 'magnifier') && (
+            <div className="pen-choices flex items-center gap-1.5">
+              <span className="text-xs font-semibold">Zoom</span>
+              {[1.5, 2, 3, 4].map(zoom => (
+                <button key={zoom} type="button" className="flex-1"
+                  aria-pressed={toolSettings.magicPenMagnification === zoom}
+                  onClick={() => updateToolSettings({ magicPenMagnification: zoom })}>{zoom}×</button>
+              ))}
+            </div>
+          )}
           {inks && (
             <>
-              <span className="mt-1 text-xs font-semibold text-slate-400">Ink fades after</span>
-              <div className="pen-choices grid grid-cols-5 gap-1.5">
-                {[1000, 2000, 3000, 5000, 0].map((duration) => (
+              <span className="mt-1 text-xs font-semibold text-slate-400">Ink duration</span>
+              <div className="pen-choices grid grid-cols-3 gap-1.5">
+                {[1000, 2000, 3000, 5000, 10000, 0].map((duration) => (
                   <button
                     key={duration}
                     type="button"
                     aria-pressed={toolSettings.magicPenDuration === duration}
                     onClick={() => updateToolSettings({ magicPenDuration: duration })}
                   >
-                    {duration === 0 ? 'Never' : `${duration / 1000}s`}
+                    {duration === 0 ? 'Keep' : `${duration / 1000}s`}
                   </button>
                 ))}
               </div>

@@ -82,7 +82,7 @@ export const createToolSlice: SliceCreator<ToolSlice> = (set, get) => ({
     textAlign: 'left',
     textColor: '#0f172a',
     activePenId: loadActivePen(),
-    magicPenMode: 'ink',
+    magicPenMode: 'auto',
     magicPenDuration: 3000,
     magicPenMagnification: 2.0,
     ...(() => {

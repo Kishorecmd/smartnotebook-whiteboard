@@ -35,7 +35,7 @@
 .cp-settings {display:grid;gap:6px;padding:5px 3px}
 .cp-settings .pen-size-presets button {flex:1;min-width:38px}
 .cp-settings .pen-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
-.cp-settings .pen-choices.grid-cols-5 {grid-template-columns:repeat(5,minmax(0,1fr))}
+.cp-settings .pen-choices.grid-cols-3 {grid-template-columns:repeat(3,minmax(0,1fr))}
 .cp-settings .pen-choices button {min-width:0;padding:0 2px;font-size:12px}
 .cp-settings .grid-cols-3 button {font-size:12px;min-height:40px}
 @media(max-width:370px){

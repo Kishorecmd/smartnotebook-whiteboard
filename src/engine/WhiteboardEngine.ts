@@ -109,7 +109,7 @@ export class WhiteboardEngine {
     textUnderline: false,
     textAlign: 'left',
     textColor: '#1e293b',
-    magicPenMode: 'ink',
+    magicPenMode: 'auto',
     magicPenDuration: 3000,
     magicPenMagnification: 2.0,
   };
@@ -342,12 +342,15 @@ export class WhiteboardEngine {
 
   public updateToolSettings(newSettings: Partial<ToolSettings>): void {
     this.handwritingGrouping.reset();
-    const { activePenId, magicPenMode } = this.settings;
+    const { activePenId, magicPenMode, magicPenMagnification } = this.settings;
     this.settings = { ...this.settings, ...newSettings };
     // Leaving the Magic Pen's spotlight or magnifier brings the whole page back.
     if (this.settings.activePenId !== activePenId || this.settings.magicPenMode !== magicPenMode) {
       if (this.spotlightPosition) this.setSpotlight(null);
       if (this.magnifierPosition) this.setMagnifier(null);
+    }
+    if (this.magnifierPosition && magicPenMagnification !== this.settings.magicPenMagnification) {
+      this.setMagnifier(this.magnifierPosition, this.magnifierRadius, this.settings.magicPenMagnification);
     }
     if (newSettings.tool) {
       this.setActiveTool(newSettings.tool);
@@ -541,7 +544,7 @@ export class WhiteboardEngine {
     this.renderer.setObjects(this.objects);
     this.renderer.setTransientStrokes(this.transientStrokes);
     this.renderer.setSpotlight(this.spotlightPosition, this.spotlightRadius);
-    this.renderer.setMagnifier(this.magnifierPosition, this.magnifierRadius);
+    this.renderer.setMagnifier(this.magnifierPosition, this.magnifierRadius, this.settings.magicPenMagnification);
   }
 
   public updateObjectsSilently(objects: WhiteboardObject[]): void {
@@ -586,6 +589,12 @@ export class WhiteboardEngine {
     const finalZoom = zoom ?? 2.0;
     this.renderer.setMagnifier(this.magnifierPosition, this.magnifierRadius, finalZoom);
     this.render();
+  }
+
+  public getMagicFocus() {
+    if (this.magnifierPosition) return { mode: 'magnifier' as const, center: this.magnifierPosition, radius: this.magnifierRadius };
+    if (this.spotlightPosition) return { mode: 'spotlight' as const, center: this.spotlightPosition, radius: this.spotlightRadius };
+    return null;
   }
 
   public getMagnifierRadius(): number {

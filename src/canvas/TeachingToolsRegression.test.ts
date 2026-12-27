@@ -47,7 +47,7 @@ describe('Teaching tool regressions', () => {
   });
 
   it('opens the magnifier even when the default spotlight radius is nonzero', () => {
-    const engine = { getToolSettings: () => ({ magicPenMode: 'magnifier', magicPenMagnification: 3 }), getMagnifierRadius: () => 150, getSpotlightRadius: () => 150, setSpotlight: vi.fn(), setMagnifier: vi.fn() };
+    const engine = { getMagicFocus: () => null, getToolSettings: () => ({ magicPenMode: 'magnifier', magicPenMagnification: 3 }), getMagnifierRadius: () => 150, getSpotlightRadius: () => 150, setSpotlight: vi.fn(), setMagnifier: vi.fn() };
     const tool = new MagicPenTool();
     tool.onPointerDown({ x: 100, y: 200 }, { x: 100, y: 200 }, { pointerId: 1 } as PointerEvent, engine as unknown as WhiteboardEngine);
     expect(engine.setSpotlight).toHaveBeenCalledWith(null);

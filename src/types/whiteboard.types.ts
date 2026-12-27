@@ -374,7 +374,7 @@ export interface ToolSettings {
   penRoughnessOverride?: number;
   
   /** Magic Pen specific settings */
-  magicPenMode: 'ink' | 'spotlight' | 'magnifier' | 'highlight';
+  magicPenMode: 'auto' | 'ink' | 'spotlight' | 'magnifier' | 'highlight';
   magicPenDuration: number; // 0 means the ink stays on the page
   magicPenMagnification: number; // e.g. 1.5, 2.0
 }
