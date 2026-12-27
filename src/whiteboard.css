@@ -426,7 +426,12 @@ html[data-wb-layout='short'] .tt-dialog :is(.tt-header p,.tt-eyebrow,.tt-footer)
 .wb-workspace .wb-ui .main-toolbar-strip .wb-tool[aria-pressed=true] svg,
 .wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true] button,
 .wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true] svg{color:#fff!important;fill:none}
-.wb-workspace .wb-ui .wb-split-tool[data-active=true] button[aria-expanded=true]{background:#34269e!important}
+/* The tool in use stays dark under the mouse, and after a tap on a touch screen, so its white icon and name can be read. */
+.wb-workspace .wb-ui .main-toolbar-strip .wb-tool[aria-pressed=true]:hover:not(:disabled),
+.wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true]:hover:not(:disabled){background:#4433b5!important}
+.wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true] button:hover{background:transparent!important}
+.wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true] button[aria-expanded=true],
+.wb-workspace .wb-ui .main-toolbar-strip .wb-split-tool[data-active=true] button[aria-expanded=true]:hover{background:#34269e!important}
 .wb-workspace .wb-ui .wb-split-tool>div{background:#c9cde9}
 .wb-workspace .wb-ui .wb-dock-context :is(.wb-background-button,.wb-page-controls>div:first-child,.wb-tool-help>div),.wb-workspace .wb-dock-context>div:last-child{background:#fafaff!important;color:#304075;border-color:#d9dff7!important;border-radius:14px}
 .wb-workspace .wb-ui .wb-dock-context button{color:#364676!important}
