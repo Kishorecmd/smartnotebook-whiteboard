@@ -3,9 +3,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
+import { existsSync } from 'node:fs'
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __HAS_COW_MOO_RECORDING__: JSON.stringify(existsSync(fileURLToPath(new URL('./public/admissions/audio/cow-moo.mp3', import.meta.url)))) },
   plugins: [
     react(), 
     tailwindcss(),

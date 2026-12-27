@@ -59,6 +59,7 @@ export function HomeScreen({ now, mapping, snapshot, studentMode, data, preview,
     <section className="sc-welcome">
       <h1>{greetingFor(minuteOfDay(now, timezone))}{mapping ? `, ${mapping.grade}` : ''}!</h1>
       <p>{date}{mapping ? ` · Section ${mapping.section}` : ''}</p>
+      {!studentMode && <a className="sc-admissions-link" href="/?experience=admissions" target="_blank" rel="noopener noreferrer">A Day at Jaihind · Admissions presentation ↗</a>}
       {!mapping && !preview && !studentMode && <button className="sc-link" onClick={() => onPreview(true)}>Preview the layout with sample data</button>}
     </section>
 
