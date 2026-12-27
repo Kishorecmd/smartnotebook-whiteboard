@@ -12,7 +12,7 @@ import {
   Menu,
   FileUp,
   type LucideIcon,
-  Sparkles,
+  ExternalLink,
   Cloud,
   CloudUpload,
   RefreshCw,
@@ -29,6 +29,23 @@ import { Point } from '../../types';
 import { boardState, COPY_MESSAGE, saveBoard, saveBoardWhereItLives, useAccount } from '../../boards/account';
 import { LayoutMode, loadUiSize, ResponsiveLayoutManager, UI_SIZES, type UiSize } from '../../core/responsive';
 
+
+const inkColours = [['Black','#0f172a'],['Blue','#2563eb'],['Red','#dc2626'],['Green','#00835d'],['Violet','#7c3aed']] as const;
+
+function QuickInk() {
+  const settings = useWhiteboardStore(s => s.toolSettings);
+  const setPenColor = useWhiteboardStore(s => s.setPenColor);
+  const addRecentColor = useWhiteboardStore(s => s.addRecentColor);
+  if (settings.tool !== 'pen') return null;
+  const ink = settings.penColorOverride || settings.color;
+  return <div className="wb-quick-ink" role="group" aria-label="Quick pen colours">
+    {inkColours.map(([name, value]) => <button key={name} type="button" aria-label={name + ' ink'}
+      title={name + ' ink'} aria-pressed={ink.toLowerCase() === value}
+      onClick={() => {setPenColor(value); addRecentColor(value);}}>
+      <span style={{backgroundColor:value}}>{ink.toLowerCase() === value && <Check size={16} strokeWidth={3}/>}</span>
+    </button>)}
+  </div>;
+}
 
 export const HeaderBar: React.FC = () => {
   const {
@@ -220,6 +237,7 @@ export const HeaderBar: React.FC = () => {
         <label className="wb-menu-item"><ImageIcon />Add pictures or a PDF
           <input type="file" accept="image/*,application/pdf" multiple onChange={handleImportFile} className="hidden" />
         </label>
+        {item(ExternalLink, 'Admissions presentation', () => window.open('/?experience=admissions', '_blank', 'noopener,noreferrer'))}
         {item(ClipboardCheck, 'Polls and quizzes', () => window.dispatchEvent(new Event('jhw-open-assessments')))}
         {item(Download, 'Save as PDF, picture or file', () => setExportModalOpen(true))}
         {item(FileUp, 'Open a board file (.jhw)', () => void openBoardFile())}
@@ -242,8 +260,8 @@ export const HeaderBar: React.FC = () => {
   return (
     <header className={`wb-header wb-ui${isMoreMenuOpen ? ' is-menu-open' : ''}`}>
       <button className="wb-brand" aria-label="Open classroom screen" title="Back to your classroom screens" onClick={() => window.dispatchEvent(new Event('jhw-open-classroom'))}>
-        <span className="wb-brand-mark"><Sparkles size={21} /></span>
-        <span className="wb-brand-name">Smartnotebook<small>THE WHITEBOARD</small></span>
+        <img className="wb-school-logo" src="/jaihind-school-logo.webp" alt=""/>
+        <span className="wb-brand-name">Jaihind<small>WHITEBOARD</small></span>
       </button>
       <div className="wb-document">
         {isEditingTitle ? <div className="wb-title-edit">
@@ -252,9 +270,10 @@ export const HeaderBar: React.FC = () => {
         </div> : <button className="wb-document-name" title="Rename document" onClick={() => { setTitleInput(doc.title); setIsEditingTitle(true); }}><span>{doc.title}</span><Edit2 size={12} /></button>}
         <div className="wb-save-status">{renderSaveStatus()}</div>
       </div>
+      {!childFriendlyMode && <QuickInk/>}
       <div className="wb-header-actions">
         <button className="wb-header-button wb-classroom-link" onClick={() => window.dispatchEvent(new Event('jhw-open-classroom'))}><LayoutDashboard size={16} /><span>Classroom</span></button>
-        <a className="wb-header-button" href="/?experience=admissions" target="_blank" rel="noopener noreferrer" title="Open the interactive school admissions presentation">Admissions ↗</a>
+        <button className="wb-header-button wb-templates" aria-label="Lesson templates" title="Lesson templates" onClick={() => openLibrary('templates')}><LibraryBig size={17}/><span>Templates</span></button>
         <button className="wb-header-button wb-boards-link" onClick={() => setSavedDocsModalOpen(true)}><FolderOpen size={16} /><span>My boards</span></button>
         <button className="wb-header-button wb-export-link" onClick={() => setExportModalOpen(true)}><Download size={16} /><span>Share</span></button>
         <button className="wb-present-button" aria-label="Present" onClick={present}><Play size={15} /><span>Present</span></button>
