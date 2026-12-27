@@ -23,4 +23,15 @@
 .ad-subject-choice{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.ad-subject-choice button,.ad-primary-example article button{padding:10px 14px;border-radius:10px;background:#e9efdf;color:#244e40}.ad-subject-choice button[aria-pressed=true]{background:#244e40;color:white}.ad-primary-example{background:#fff;border:1px solid #e3e7d9;border-radius:24px;padding:28px}.ad-primary-example h2{font:28px Georgia,serif}.ad-primary-example p{font-size:14px;line-height:1.65;color:#65766a}.ad-primary-example article button{margin:4px 8px 4px 0}
 
 .ad-primary-example [hidden]{display:none!important}.ad-subject-guidance{margin:12px 0 0;font-size:13px;line-height:1.6;color:#52695b}.ad-subject-guidance p{margin:0 0 6px}.ad-subject-guidance a{display:inline-flex;align-items:center;gap:5px;text-decoration:underline}.ad-tour-resume{grid-column:1/-1}
-
+/* The chapter bar stays in view at every screen size, so Next never needs scrolling to. */
+.ad-app{overflow-x:hidden;scroll-padding-bottom:110px}
+.ad-footer{position:sticky;bottom:0;z-index:20;padding-bottom:max(16px,env(safe-area-inset-bottom));box-shadow:0 -6px 25px #25402708}
+/* Every button in the bar is at least 44px, big enough for a finger. */
+.ad-footer nav button{min-width:44px;min-height:44px;justify-content:center}.ad-back{min-width:44px;justify-content:center}
+/* Below this width the chapter names would push the last chapters out of reach: numbers only. */
+@media(max-width:1300px){.ad-footer nav b{display:none}.ad-footer nav button{padding:7px}.ad-footer nav button>span{width:27px;height:27px;font-size:11px}}
+@media(max-width:950px){.ad-footer{padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.ad-next{min-height:44px;font-size:14px!important}}
+/* Phones: chapters on one row, Back and Next below them. */
+@media(max-width:560px){.ad-footer{flex-wrap:wrap;gap:4px 8px;padding-left:4px;padding-right:4px}.ad-footer nav{order:-1;flex:1 0 100%}.ad-footer nav button{flex:1 1 44px;min-width:36px;padding:0}.ad-back{padding:0 14px}.ad-back span{display:inline}.ad-next{padding:10px 24px;margin-right:6px}}
+/* Short screens (a phone on its side): a slimmer bar leaves more room for the lesson. */
+@media(max-height:500px){.ad-footer{padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom))}}
