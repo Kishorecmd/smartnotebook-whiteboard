@@ -24,6 +24,10 @@ The whiteboard sizes its buttons for the screen: normal on phones and tablets, l
 
 Tailwind 4 needs a browser from about 2023 (Chrome 111, Safari 16.4). Older TV browsers see a message asking for an update or a connected computer.
 
+## Boards on every device
+
+With `MY_BOARDS_ENABLED=1` and the LMS link set, a teacher can sign in from **My boards** with their school account. **Save** then keeps the board on this device and in the account, and it opens on any other device. Nothing is uploaded without a Save or **Add to my account**. If two devices changed the same board, both versions are kept. Signing out of a shared screen removes that teacher's saved boards from it. Browser code is in `src/boards/account.ts`, server routes in `server/boards.mjs`, and the design in `docs/BOARD_SYNC_PLAN.md`.
+
 ## Jaihind LMS lesson whiteboards
 
 Jaihind LMS (lms.jaihind.school) embeds Smartnotebook to build and show lesson content. `/?lms=edit` is the full editor with **Save to LMS**, **My boards** (use a board already saved on this device) and **Library**; `/?lms=view` is a read-only student viewer with page navigation, pointer, pen, marker, eraser and **Reset**. The LMS checks ERP sign-in and course access on its server, then hands the board to the iframe through `postMessage` (contract in `src/lms/bridge.ts`); Smartnotebook holds no LMS credentials and ignores messages from other origins (`VITE_LMS_ORIGINS`). An LMS board autosaves to its own slot and never creates or prunes this device's recovery checkpoints, so a teacher's own boards are untouched. Saved media, boards and the library stay shared.

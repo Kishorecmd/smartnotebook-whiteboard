@@ -75,7 +75,8 @@ export interface DocumentSlice {
   setDocument: (doc: WhiteboardDocument) => void;
   setDocumentTitle: (title: string) => void;
   newDocument: () => void;
-  saveCurrentDocument: () => Promise<void>;
+  /** Saves the open board to My boards on this device, and returns what was saved. */
+  saveCurrentDocument: () => Promise<WhiteboardDocument>;
   loadDocumentById: (id: string) => Promise<void>;
   loadDocumentFromObject: (doc: WhiteboardDocument) => void;
   deleteDocumentById: (id: string) => Promise<void>;

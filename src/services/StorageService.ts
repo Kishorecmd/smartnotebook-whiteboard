@@ -558,6 +558,29 @@ export class StorageService {
     return result;
   }
 
+  /** Resolves once every autosave and recovery point asked for so far is written. */
+  public static async settled(): Promise<void> {
+    await this.autosaveQueue;
+    await this.checkpointQueue;
+  }
+
+  /**
+   * Removes the pictures, sound and video of boards that have left this device,
+   * from the media library too, unless something still here uses them.
+   */
+  public static async forgetMediaOf(documents: WhiteboardDocument[]): Promise<void> {
+    const ids = documents.flatMap((document) => [...referencedMediaIds(document)]);
+    if (ids.length === 0) return;
+    try {
+      const index = JSON.parse(localStorage.getItem(MEDIA_INDEX_KEY) || '{}');
+      for (const id of ids) delete index[id];
+      localStorage.setItem(MEDIA_INDEX_KEY, JSON.stringify(index));
+    } catch {
+      // Without the index, cleanup below still goes by what boards refer to.
+    }
+    await this.collectUnusedMedia();
+  }
+
   /** Creates an immutable document snapshot and prunes old automatic history. */
   public static createRecoveryCheckpoint(
     doc: WhiteboardDocument,

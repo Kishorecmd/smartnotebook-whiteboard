@@ -30,6 +30,7 @@ import { StorageService } from './services';
 import { ResponsiveLayoutManager } from './core/responsive';
 import { lmsModeFromLocation } from './lms/bridge';
 import { startRemoteNavigation } from './input/remoteNavigation';
+import { accountMessage, loadAccount, saveBoardWhereItLives, takeSignInResult } from './boards/account';
 
 const LmsWhiteboard = lazy(() => import('./lms/LmsWhiteboard'));
 
@@ -46,7 +47,7 @@ const WhiteboardApp: React.FC = () => {
   useEffect(() => {
     const openClassroom = async () => {
       try {
-        await useWhiteboardStore.getState().saveCurrentDocument();
+        await saveBoardWhereItLives();
         await StorageService.saveAutosave(useWhiteboardStore.getState().document);
         switchWorkspace(true);
       } catch {
@@ -90,7 +91,14 @@ const WhiteboardApp: React.FC = () => {
       }
     };
 
-    loadSession();
+    const signIn = takeSignInResult();
+    if (signIn) switchWorkspace(false);
+    // After the open board is back on screen: a sign-in that ended may have to take it off again.
+    void loadSession().then(loadAccount).then(() => {
+      if (!signIn) return;
+      useWhiteboardStore.getState().setSavedDocsModalOpen(true);
+      showToast(accountMessage(signIn));
+    });
   }, [setDocument, showToast]);
 
   // Protect against accidental tab closure with unsaved changes

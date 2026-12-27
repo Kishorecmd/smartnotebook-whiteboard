@@ -337,3 +337,47 @@ html[data-wb-layout='short'] .tt-dialog :is(.tt-header p,.tt-eyebrow,.tt-footer)
   .lms-whiteboard .wb-header-button{min-width:40px;min-height:40px;justify-content:center;padding:8px}
   .lms-whiteboard .wb-header-button span{display:none}
 }
+
+/* My boards: the teacher's account and this device */
+.wb-modals .wb-boards{display:flex;flex-direction:column;width:min(600px,100%);max-height:calc(100dvh / var(--ui-scale) - 24px);overflow:hidden;border-radius:22px;background:#fbfcf8;color:#2c483b;box-shadow:0 24px 70px #0005}
+.wb-boards>*{flex:none}
+.wb-boards button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 10px;border-radius:12px;font-size:14px;font-weight:600;color:#365f4c}
+.wb-boards button:hover:not(:disabled){background:#edf2e7}
+.wb-boards button:disabled{opacity:.55}
+.wb-boards button:focus-visible,.wb-boards summary:focus-visible{outline:3px solid #6f9d7c;outline-offset:-2px}
+.wb-boards svg{width:19px;height:19px;flex:none}
+.wb-boards .is-main,.wb-boards .is-main:hover:not(:disabled){background:#365f4c;color:#fff;padding:0 18px}
+.wb-boards .is-danger,.wb-boards .is-danger:hover:not(:disabled){background:#a93b34;color:#fff}
+.wb-boards>header{display:flex;align-items:center;gap:10px;padding:12px 12px 8px 18px}
+.wb-boards h2{flex:1;font-size:19px;font-weight:650}
+.wb-boards p{font-size:14px;line-height:1.45;color:#4b634c}
+.wb-boards-sign-in{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 16px 10px;padding:14px;border-radius:16px;background:#e9f1e1}
+.wb-boards-sign-in>div{flex:1 1 260px}
+.wb-boards-sign-in label{display:flex;align-items:center;gap:9px;min-height:40px;font-size:14px}
+.wb-boards-sign-in input{width:20px;height:20px;flex:none;accent-color:#365f4c}
+.wb-boards-user{display:flex;align-items:center;gap:8px;padding:0 12px 6px 18px}
+.wb-boards-user strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-boards-user small{color:#5a7058;white-space:nowrap}
+.wb-boards-user button{margin-left:auto}
+.wb-boards-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 16px 8px;padding:4px;border-radius:14px;background:#e9efe3}
+.wb-boards-tabs [aria-selected=true]{background:#fff;box-shadow:0 1px 4px #0002}
+.wb-boards-problem{margin:0 16px 8px;padding:10px 12px;border-radius:12px;background:#fbe9e6;color:#8b2f29!important}
+.wb-boards>.wb-boards-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 16px 16px;display:flex;flex-direction:column;gap:8px}
+.wb-boards-list>*{flex:none}
+.wb-boards-row{display:flex;align-items:center;gap:2px;padding:4px;border:1px solid #dce5d6;border-radius:14px;background:#fff}
+.wb-boards-row .wb-boards-open{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:11px;padding:8px;text-align:left}
+.wb-boards-open>span{display:grid;min-width:0}
+.wb-boards-open b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600;color:#2c483b}
+.wb-boards-open small{font-size:13px;font-weight:400;color:#5a7058}
+.wb-boards-row .has-text{white-space:nowrap}
+.wb-boards-row form{display:flex;flex:1;gap:6px}
+.wb-boards-row input{flex:1;min-width:0;padding:0 12px;border:1px solid #a4c492;border-radius:10px;background:#fff;color:#2c483b;font-size:16px;user-select:text}
+.wb-boards-empty{padding:28px 12px;text-align:center}
+.wb-boards .wb-boards-wide{border:1px dashed #a4c492}
+.wb-boards details>*+*{margin-top:8px}
+.wb-boards summary{display:list-item;min-height:44px;padding:11px 6px;font-size:14px;font-weight:600;cursor:pointer;border-radius:10px}
+.wb-boards-ask{display:grid;gap:10px;padding:4px 18px 18px;overflow-y:auto}
+.wb-boards-ask h3{font-size:17px;font-weight:650}
+.wb-boards-ask button{border:1px solid #cfdcc6}
+.wb-boards-ask .wb-boards-problem{margin:0}
+@media (max-width:480px){.wb-boards-row .has-text{flex-direction:column;gap:1px;font-size:11px;white-space:normal;max-width:84px;line-height:1.1}.wb-boards-user small{display:none}}

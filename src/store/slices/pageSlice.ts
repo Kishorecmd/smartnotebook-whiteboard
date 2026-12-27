@@ -35,7 +35,7 @@ export const createPageSlice: SliceCreator<PageSlice> = (set, get) => ({
       const targetPage = document.pages[index];
       engine.setObjects(targetPage.objects, false);
       engine.setBackground(targetPage.background, targetPage.backgroundType);
-      engine.resetZoom();
+      engine.showPage();
       engine.getCommandManager().clear();
     }
     void StorageService.saveAutosave(updatedDoc);

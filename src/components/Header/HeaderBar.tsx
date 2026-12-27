@@ -26,6 +26,7 @@ import { useWhiteboardStore } from '../../store';
 import { FileImportService, FileService } from '../../services';
 import { visibleWorldBox } from '../../utils';
 import { Point } from '../../types';
+import { boardState, saveBoard, saveBoardWhereItLives, useAccount } from '../../boards/account';
 import { LayoutMode, loadUiSize, ResponsiveLayoutManager, UI_SIZES, type UiSize } from '../../core/responsive';
 
 
@@ -35,7 +36,6 @@ export const HeaderBar: React.FC = () => {
     isDirty,
     setDocumentTitle,
     newDocument,
-    saveCurrentDocument,
     loadDocumentFromObject,
     setExportModalOpen,
     setSavedDocsModalOpen,
@@ -50,6 +50,8 @@ export const HeaderBar: React.FC = () => {
     showToast,
     responsiveState,
   } = useWhiteboardStore();
+  const { user, links } = useAccount();
+  const inAccount = boardState(doc, user, links) === 'account';
   const [uiSize, setUiSizeState] = useState<UiSize>(loadUiSize);
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -88,8 +90,11 @@ export const HeaderBar: React.FC = () => {
   const handleSave = async () => {
     setSaveStatus('saving');
     try {
-      await saveCurrentDocument();
-      setSaveStatus('saved');
+      const { saved, problem } = await saveBoard();
+      setSaveStatus(useWhiteboardStore.getState().isDirty ? 'unsaved' : 'saved');
+      if (problem) showToast(`Saved on this device only. ${problem}`);
+      else if (saved === 'copy') showToast('This board was also changed on another device, so both are in your account. You now have the copy from this device open.', { label: 'My boards', run: () => setSavedDocsModalOpen(true) });
+      else if (saved === 'account') showToast('Saved in your account. You can open it on any device.');
     } catch {
       setSaveStatus('unsaved');
       showToast('The board could not be saved. Check the free space on this device.');
@@ -109,7 +114,7 @@ export const HeaderBar: React.FC = () => {
     const hasWork = isDirty && doc.pages.some((page) => page.objects.length > 0);
     if (hasWork) {
       try {
-        await saveCurrentDocument();
+        await saveBoardWhereItLives();
       } catch {
         showToast('Your open board could not be saved, so no new board was started.');
         return;
@@ -177,18 +182,20 @@ export const HeaderBar: React.FC = () => {
         </div>
       );
     }
-    if (saveStatus === 'unsaved') {
+    // Signed in, a board counts as saved once it is in the account, not just on this device.
+    if (saveStatus === 'unsaved' || (user && !inAccount)) {
       return (
-        <button type="button" aria-label="Save whiteboard locally" className="flex items-center gap-1.5 px-2 py-1 bg-amber-500/10 rounded-md text-xs text-amber-400 cursor-pointer hover:bg-amber-500/20" onClick={handleSave}>
+        <button type="button" aria-label={user ? 'Save to my account' : 'Save whiteboard locally'} className="flex items-center gap-1.5 px-2 py-1 bg-amber-500/10 rounded-md text-xs text-amber-400 cursor-pointer hover:bg-amber-500/20" onClick={handleSave}>
           <CloudUpload className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Save to My boards</span>
+          <span className="hidden sm:inline">{user ? 'Save to my account' : 'Save to My boards'}</span>
+          <span className="sm:hidden">Save</span>
         </button>
       );
     }
     return (
       <div className="flex items-center gap-1.5 px-2 py-1 bg-emerald-500/10 rounded-md text-xs text-emerald-400">
         <Cloud className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Saved</span>
+        <span className="hidden sm:inline">{user ? 'Saved in my account' : 'Saved'}</span>
       </div>
     );
   };

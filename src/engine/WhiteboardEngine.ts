@@ -933,6 +933,18 @@ export class WhiteboardEngine {
     this.notifyViewportChange();
   }
 
+  /**
+   * The view a page opens in: full size, or fitted when some of it is
+   * off this screen, so a board made on a TV is not an empty page on a phone.
+   */
+  public showPage(): void {
+    this.resetZoom();
+    const bounds = getCombinedBoundingBox(this.objects, 0);
+    const { width, height } = this.canvasElement.getBoundingClientRect();
+    if (!bounds || width === 0 || height === 0) return;
+    if (bounds.minX < 0 || bounds.minY < 0 || bounds.maxX > width || bounds.maxY > height) this.zoomToFit();
+  }
+
   public zoomToFit(): void {
     if (this.objects.length === 0) {
       this.resetZoom();
