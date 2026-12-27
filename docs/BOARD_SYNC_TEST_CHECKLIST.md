@@ -18,7 +18,7 @@ Tick each box, or write what happened instead.
 
 **The look changed after that test.** The toolbar, top bar and panels are now purple and white, and the pens were fixed. Please do section B again on the TV.
 
-**Sections E to I are newer** (live on 27 December 2026, the latest version is 40fbca6). They have not been reported on a real TV yet.
+**Sections E to I are newer** (live on 27 December 2026, the latest version is pull request 19). They have not been reported on a real TV yet.
 
 You need a PDF of three or more pages, with upright and wide pages if you can. Use one with no student names.
 
@@ -93,7 +93,10 @@ If the page is blank, photograph it and write down the model and browser version
 - [ ] **Crayon:** draw with **Soft**, **Classic** and **Heavy**. Each looks different, and the line does not flicker while you draw.
 - [ ] **Calligraphy:** write a few letters. Strokes going down are thicker than strokes going up.
 - [ ] Tap **Shapes**. Choose **Oval**, a colour under **Fill** and **Dashed** under **Border**, then draw it. It appears as chosen.
-- [ ] **Magic Pen**, then **Settings**: with **1s** the ink fades. With **Never** it stays. **Spotlight** and **Magnifier** follow the finger, and close when another pen is chosen.
+- [ ] **Magic Pen, writing:** write a large O and a large 0, and lift the pen straight away. They stay as ink, then fade.
+- [ ] **Magic Pen, circle and box:** draw a circle and hold still for a second. The spotlight opens. Drag it, resize it by the rim, and tap inside to close it. A box opens the magnifier in the same way.
+- [ ] With the spotlight open, go to another page. The new page is not dark.
+- [ ] **Magic Pen**, then **Settings**: with **1s** the ink fades. With **Keep** it stays. **Spotlight** and **Magnifier** follow the finger, and close when another pen is chosen.
 - [ ] Set the page background to **Blackboard**. Marker and Highlighter can be seen.
 - [ ] If you have a stylus, draw with it. After that a finger may only select and move: to change this, open the menu (three lines) > **Pen, touch and palm** > **Draw with finger** > **Always**.
 - [ ] Open a board made before 27 December. Its drawings look right.
@@ -110,6 +113,7 @@ If the page is blank, photograph it and write down the model and browser version
 - [ ] Tap **Save lesson as template**, give it a name and save. It is listed under **My templates**. Delete it again.
 - [ ] Open **Teaching tools** (on a phone, **More** > **Teaching**). Find the timer with the search, open it and start it.
 - [ ] Tap **Compact**, then **Cards**. Every tool can be reached both ways.
+- [ ] Under **Mathematics**, compare two fractions, add a 3D shape, and change the range of a number line.
 
 # Part 2: My boards
 

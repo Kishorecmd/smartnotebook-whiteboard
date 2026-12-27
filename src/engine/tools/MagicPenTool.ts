@@ -1,4 +1,4 @@
-import { recogniseShape } from '../shapeRecognition';
+import { HOLD_MS, HOLD_SLOP, recogniseShape } from '../shapeRecognition';
 import { ITool } from './ITool';
 import { Point } from '../../types';
 import { createStrokeObject } from '../../models';
@@ -17,6 +17,8 @@ const HIGHLIGHT = { opacity: 0.4, widen: 2.5 };
 export class MagicPenTool implements ITool {
   public readonly name: string = 'magic_pen';
   private activeStrokes: Map<number, Point[]> = new Map();
+  /** Where each pointer last came to rest, and the timer that reads its stroke as a gesture. */
+  private holds: Map<number, { at: Point; timer: ReturnType<typeof setTimeout> }> = new Map();
   private drag: {
     id: number; start: Point; mode: 'spotlight' | 'magnifier'; center: Point;
     radius: number; resize: boolean; dismiss: boolean;
@@ -79,6 +81,31 @@ export class MagicPenTool implements ITool {
     return true;
   }
 
+  /**
+   * A circle or box only opens the spotlight or magnifier when the pen then holds still. Without that, a large
+   * letter O or an answer box would vanish while the teacher is writing.
+   */
+  private watchForHold(point: Point, id: number, engine: WhiteboardEngine): void {
+    if (engine.getToolSettings().magicPenMode !== 'auto') return;
+    const slop = HOLD_SLOP / engine.getTransformer().getZoom();
+    const held = this.holds.get(id);
+    if (held && Math.hypot(point.x - held.at.x, point.y - held.at.y) <= slop) return;
+    clearTimeout(held?.timer);
+    this.holds.set(id, { at: { x: point.x, y: point.y }, timer: setTimeout(() => {
+      const points = this.activeStrokes.get(id);
+      if (!points || !this.gesture(points, engine)) return;
+      // The stroke has become the spotlight or lens, so lifting the pen leaves no ink.
+      this.endStroke(id);
+      engine.getRenderer().setActiveStroke(id, null);
+    }, HOLD_MS) });
+  }
+
+  private endStroke(id: number): void {
+    clearTimeout(this.holds.get(id)?.timer);
+    this.holds.delete(id);
+    this.activeStrokes.delete(id);
+  }
+
   private look(points: Point[], engine: WhiteboardEngine) {
     const settings = engine.getToolSettings();
     const preset = PenRegistry.getOrDefault('magic');
@@ -98,6 +125,7 @@ export class MagicPenTool implements ITool {
     const points = [worldPoint];
     this.activeStrokes.set(e.pointerId, points);
     engine.getRenderer().setActiveStroke(e.pointerId, { tool: 'pen', ...this.look(points, engine) });
+    this.watchForHold(worldPoint, e.pointerId, engine);
   }
 
   public onPointerMove(worldPoint: Point, _screenPoint: Point, e: PointerEvent, engine: WhiteboardEngine): void {
@@ -109,6 +137,7 @@ export class MagicPenTool implements ITool {
     if (!points) return;
     points.push(worldPoint);
     engine.getRenderer().setActiveStroke(e.pointerId, { tool: 'pen', ...this.look(points, engine) });
+    this.watchForHold(worldPoint, e.pointerId, engine);
   }
 
   public onPointerUp(worldPoint: Point, _screenPoint: Point, e: PointerEvent, engine: WhiteboardEngine): void {
@@ -123,11 +152,10 @@ export class MagicPenTool implements ITool {
     }
     const points = this.activeStrokes.get(e.pointerId);
     if (!points) return;
-    this.activeStrokes.delete(e.pointerId);
+    this.endStroke(e.pointerId);
     points.push(worldPoint);
     engine.getRenderer().setActiveStroke(e.pointerId, null);
 
-    if (this.gesture(points, engine)) return;
     const { penId, penSettings, ...look } = this.look(points, engine);
     const stroke = { ...createStrokeObject({ tool: 'magic_pen', ...look }), penId, penSettings };
     const duration = engine.getToolSettings().magicPenDuration;
@@ -137,13 +165,13 @@ export class MagicPenTool implements ITool {
 
   public onPointerCancel(_worldPoint: Point, _screenPoint: Point, e: PointerEvent, engine: WhiteboardEngine): void {
     if (this.drag?.id === e.pointerId) this.drag = null;
-    this.activeStrokes.delete(e.pointerId);
+    this.endStroke(e.pointerId);
     engine.getRenderer().setActiveStroke(e.pointerId, null);
   }
 
   public onDeactivate(engine: WhiteboardEngine): void {
     this.drag = null;
-    this.activeStrokes.clear();
+    for (const id of [...this.activeStrokes.keys()]) this.endStroke(id);
     engine.getRenderer().clearActiveStrokes();
     engine.setSpotlight(null);
     engine.setMagnifier(null);

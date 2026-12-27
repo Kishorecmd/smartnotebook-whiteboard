@@ -157,23 +157,53 @@ describe('Magic Pen', () => {
   const circle = Array.from({ length: 41 }, (_, i) => ({
     x: 120 + 80 * Math.cos(i * Math.PI / 20), y: 100 + 80 * Math.sin(i * Math.PI / 20),
   }));
-  it('turns a circle into a spotlight without leaving ink', () => {
+  it('turns a circle into a spotlight without leaving ink, when held still', () => {
     const { engine, draw, objects, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
-    draw(circle);
+    draw(circle, 800);
     expect(engine.setSpotlight).toHaveBeenCalledWith({ x: 120, y: 100 }, 80);
     expect([...objects, ...faded]).toHaveLength(0);
   });
   it('magnifies a box at the selected zoom', () => {
     const { engine, draw, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto', magicPenMagnification: 4 });
-    draw([{x:0,y:0},{x:180,y:0},{x:180,y:100},{x:0,y:100},{x:0,y:0}]);
+    draw([{x:0,y:0},{x:180,y:0},{x:180,y:100},{x:0,y:100},{x:0,y:0}], 800);
     expect(engine.setMagnifier).toHaveBeenCalledWith({ x: 90, y: 50 }, 90, 4);
     expect(faded).toHaveLength(0);
   });
   it('keeps small loops and ordinary writing as fading ink', () => {
     const { draw, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
-    draw(circle.map(({x,y}) => ({x:x/5,y:y/5})));
-    draw(line);
+    draw(circle.map(({x,y}) => ({x:x/5,y:y/5})), 800);
+    draw(line, 800);
     expect(faded).toHaveLength(2);
+  });
+  it('keeps large letters and boxes as ink when the pen lifts without holding', () => {
+    const { engine, draw, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
+    draw(circle);
+    draw([{x:0,y:0},{x:180,y:0},{x:180,y:100},{x:0,y:100},{x:0,y:0}], 400);
+    vi.advanceTimersByTime(2000);
+    expect(faded).toHaveLength(2);
+    expect(engine.setSpotlight).not.toHaveBeenCalled();
+    expect(engine.setMagnifier).not.toHaveBeenCalled();
+  });
+  it('waits for a moving pen but allows a trembling hand', () => {
+    const { engine, tool, event, board, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
+    const move = (point: Point) => tool.onPointerMove(point, point, event, board);
+    tool.onPointerDown(circle[0], circle[0], event, board);
+    for (const point of circle.slice(1)) { vi.advanceTimersByTime(100); move(point); }
+    expect(engine.setSpotlight).not.toHaveBeenCalled();
+    for (const shake of [2, -2, 3]) { vi.advanceTimersByTime(200); move({ x: 200 + shake, y: 100 }); }
+    vi.advanceTimersByTime(150);
+    expect(engine.setSpotlight).toHaveBeenCalledTimes(1);
+    move({ x: 260, y: 160 });
+    tool.onPointerUp({ x: 260, y: 160 }, { x: 260, y: 160 }, event, board);
+    expect(faded).toHaveLength(0);
+  });
+  it('forgets a held stroke that was cancelled', () => {
+    const { engine, tool, event, board } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
+    tool.onPointerDown(circle[0], circle[0], event, board);
+    for (const point of circle.slice(1)) tool.onPointerMove(point, point, event, board);
+    tool.onPointerCancel(circle[0], circle[0], event, board);
+    vi.advanceTimersByTime(2000);
+    expect(engine.setSpotlight).not.toHaveBeenCalled();
   });
   it('moves, resizes and closes focus without marking the page', () => {
     const { engine, draw, faded } = setup({ activePenId: 'magic', magicPenMode: 'auto' });
