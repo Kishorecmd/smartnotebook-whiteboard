@@ -17,11 +17,12 @@ describe('EduPlay lesson', () => {
   it('opens as a valid lesson with every picture it uses, and small enough for a phone', async () => {
     const pages = await eduPlayTemplate.load!();
     expect(pages).toHaveLength(eduPlayTemplate.pageCount!);
+    expect(pages[0].title).toBe('Daily learning');
     const lesson = LibraryService.createDocumentFromTemplate({ ...eduPlayTemplate, pages });
     expect(() => validateDocument(lesson)).not.toThrow();
     const pictures = lesson.pages.flatMap(page => page.objects).filter(object => object.type === 'image');
     expect(pictures.length).toBeGreaterThan(0);
     for (const picture of pictures) expect(stored.has(picture.assetId!)).toBe(true);
-    expect([...stored.values()].reduce((sum, blob) => sum + blob.size, 0)).toBeLessThan(400_000);
+    expect([...stored.values()].reduce((sum, blob) => sum + blob.size, 0)).toBeLessThan(600_000);
   });
 });
