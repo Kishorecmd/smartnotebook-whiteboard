@@ -9,6 +9,7 @@ import { ContextToolbar, PopoverType } from './ContextToolbar';
 import { MoreToolbarModal } from './MoreToolbarModal';
 
 import { useWhiteboardStore } from '../../store';
+import { drawingColour } from '../../store/slices/toolSlice';
 import { FileImportService } from '../../services/FileImportService';
 import { visibleWorldBox } from '../../utils';
 import type { InsertChoice } from './InsertMediaPanel';
@@ -304,7 +305,7 @@ export const MainToolbar: React.FC = () => {
       case 'color':
         return (
           <button key={id} className="wb-colour-tool flex flex-col gap-1 items-center justify-center min-w-[var(--tool-size)] min-h-[var(--tool-size)] w-[var(--tool-size)] h-[var(--tool-size)] rounded-2xl transition-all hover:bg-slate-800 flex-shrink-0" onClick={() => togglePopover('color')} title="Colour Palette" aria-label="Colour Palette">
-            <div className="w-6 h-6 rounded-full border-2 border-slate-600 shadow-inner" style={{ backgroundColor: toolSettings.color }} /><span className="text-[10px]">Colour</span>
+            <div className="w-6 h-6 rounded-full border-2 border-slate-600 shadow-inner" style={{ backgroundColor: drawingColour(toolSettings) }} /><span className="text-[10px]">Colour</span>
           </button>
         );
       case 'undo':

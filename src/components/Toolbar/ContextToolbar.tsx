@@ -8,6 +8,7 @@ import { TextPicker } from './TextPicker';
 import { PenFamilyPicker } from './PenFamilyPicker';
 import { PenContextBar } from './PenContextBar';
 import { useWhiteboardStore } from '../../store';
+import { drawingColour } from '../../store/slices/toolSlice';
 
 export type PopoverType = 'none' | 'color' | 'width' | 'shape' | 'text' | 'media' | 'pens' | 'eraser';
 
@@ -22,7 +23,7 @@ interface ContextToolbarProps {
 }
 
 export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, onClose, onMediaInsert }) => {
-  const { toolSettings, updateToolSettings, setTool } = useWhiteboardStore();
+  const { toolSettings, updateToolSettings, setTool, setPenColor } = useWhiteboardStore();
 
   if (activePopover === 'none') return null;
 
@@ -38,9 +39,11 @@ export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, o
       </div>
       {activePopover === 'color' && (
         <ColorPalette
-          selectedColor={toolSettings.color}
+          selectedColor={drawingColour(toolSettings)}
           onSelectColor={(color) => {
             updateToolSettings({ color, textColor: color });
+            // Each pen remembers its own colour, so the pen has to be told as well.
+            if (['pen', 'eraser', 'pan'].includes(toolSettings.tool)) setPenColor(color);
             if (toolSettings.tool === 'eraser' || toolSettings.tool === 'pan') {
               setTool('pen');
             }

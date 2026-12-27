@@ -1,0 +1,181 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StrokeRenderer } from '../../canvas/StrokeRenderer';
+import { BUILT_IN_PENS, PenRegistry, patternForSize } from '../../drawing/pens';
+import { drawingColour } from '../../store/slices/toolSlice';
+import type { FreehandStroke, Point, ShapeObject, ToolSettings, WhiteboardObject } from '../../types';
+import { isDarkColour } from '../../utils/color.utils';
+import { neatOutline } from '../shapeRecognition';
+import type { WhiteboardEngine } from '../WhiteboardEngine';
+import { PenFamilyTool } from './PenFamilyTool';
+
+/** Records each drawing call with the settings in force at that moment. */
+function recorder() {
+  const calls: { op: string; blend: string; alpha: number; radius?: number }[] = [];
+  let radius: number | undefined;
+  const ctx: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
+  const saved: { alpha: unknown; blend: unknown }[] = [];
+  ctx.save = () => saved.push({ alpha: ctx.globalAlpha, blend: ctx.globalCompositeOperation });
+  ctx.restore = () => { const last = saved.pop(); if (last) { ctx.globalAlpha = last.alpha; ctx.globalCompositeOperation = last.blend; } };
+  ctx.beginPath = () => { radius = undefined; };
+  ctx.arc = (_x: number, _y: number, r: number) => { radius = r; };
+  for (const op of ['moveTo', 'lineTo', 'closePath', 'quadraticCurveTo', 'setLineDash']) ctx[op] = () => {};
+  for (const op of ['fill', 'stroke']) {
+    ctx[op] = () => calls.push({ op, blend: String(ctx.globalCompositeOperation), alpha: Number(ctx.globalAlpha), radius });
+  }
+  ctx.createPattern = () => null;
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+}
+
+function setup(overrides: Partial<ToolSettings> = {}) {
+  const objects: WhiteboardObject[] = [];
+  const faded: FreehandStroke[] = [];
+  const settings = { tool: 'pen', activePenId: 'fine', color: '#0f172a', holdForShape: true, magicPenMode: 'ink', magicPenDuration: 3000, magicPenMagnification: 2, ...overrides } as ToolSettings;
+  const engine = {
+    getToolSettings: () => settings,
+    getTransformer: () => ({ getZoom: () => 1 }),
+    getRenderer: () => ({ setActiveStroke: vi.fn(), clearActiveStrokes: vi.fn() }),
+    getRulerSnapper: () => ({ handlePointerDown: () => false, handlePointerMove: () => false, handlePointerUp: () => false, clearSnap: vi.fn(), clearAll: vi.fn(), snapPoint: (p: Point) => ({ ...p }) }),
+    addObject: (object: WhiteboardObject) => objects.push(object),
+    commitHandwritingStroke: (stroke: FreehandStroke) => objects.push(stroke),
+    addTransientStroke: (stroke: FreehandStroke) => faded.push(stroke),
+    getSpotlightRadius: () => 150, getMagnifierRadius: () => 150,
+    setSpotlight: vi.fn(), setMagnifier: vi.fn(),
+  };
+  const tool = new PenFamilyTool();
+  const event = { pointerId: 1, pointerType: 'mouse', shiftKey: false } as PointerEvent;
+  const board = engine as unknown as WhiteboardEngine;
+  const draw = (points: Point[], hold = 0) => {
+    tool.onPointerDown(points[0], points[0], event, board);
+    for (const point of points.slice(1)) tool.onPointerMove(point, point, event, board);
+    if (hold) vi.advanceTimersByTime(hold);
+    tool.onPointerUp(points[points.length - 1], points[points.length - 1], event, board);
+  };
+  return { engine, objects, faded, draw };
+}
+
+const line = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, y: 100 + Math.sin(i) }));
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('a tap', () => {
+  it.each(BUILT_IN_PENS.filter((pen) => pen.id !== 'magic' && pen.id !== 'crayon').map((pen) => pen.id))('leaves a dot with the %s pen', (activePenId) => {
+    const { objects, draw } = setup({ activePenId });
+    draw([{ x: 50, y: 50 }]);
+    const { ctx, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, objects[0] as FreehandStroke);
+    expect(calls[0].op).toBe('fill');
+    expect(calls[0].radius).toBeGreaterThan(0.7);
+  });
+
+  it('leaves a dot with the toolbar marker', () => {
+    const { ctx, calls } = recorder();
+    const spot = { x: 5, y: 5 };
+    StrokeRenderer.renderStroke(ctx, { tool: 'marker', points: [spot, spot], width: 24, opacity: 0.4, color: '#000000', visible: true } as FreehandStroke);
+    expect(calls).toMatchObject([{ op: 'fill' }]);
+  });
+});
+
+describe('see-through ink', () => {
+  it.each(['ballpoint', 'fountain', 'brush', 'calligraphy'])('%s is laid down once, not piece by piece', (activePenId) => {
+    const { objects, draw } = setup({ activePenId, penOpacityOverride: 0.5 });
+    draw(line);
+    const { ctx, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, objects[0] as FreehandStroke);
+    expect(calls).toMatchObject([{ op: 'fill', alpha: 0.5 }]);
+  });
+});
+
+describe('marker and highlighter on a blackboard', () => {
+  it.each(['marker', 'highlighter'])('%s lies on top of a dark page and blends on a light one', (activePenId) => {
+    const { objects, draw } = setup({ activePenId });
+    draw(line);
+    const dark = recorder(), light = recorder();
+    StrokeRenderer.renderStroke(dark.ctx, objects[0] as FreehandStroke, true);
+    StrokeRenderer.renderStroke(light.ctx, objects[0] as FreehandStroke);
+    expect(dark.calls[0].blend).toBe('source-over');
+    expect(light.calls[0].blend).toBe('multiply');
+  });
+
+  it('knows a dark page from a light one', () => {
+    expect(['#064e3b', '#0f172a', '#000'].every(isDarkColour)).toBe(true);
+    expect(['#ffffff', '#f6f5ff', '#fff', 'transparent'].some(isDarkColour)).toBe(false);
+  });
+});
+
+describe('neat shapes', () => {
+  it.each(['highlighter', 'brush', 'crayon', 'glow', 'dotted'])('keeps the look of the %s pen', (activePenId) => {
+    const { objects, draw } = setup({ activePenId });
+    draw(line, 800);
+    const pen = PenRegistry.get(activePenId)!;
+    const neat = objects[0] as FreehandStroke;
+    expect(neat).toMatchObject({ type: 'stroke', penId: activePenId, opacity: pen.opacity, width: pen.size });
+    expect(new Set(neat.points.map((p) => p.y)).size).toBe(1);
+  });
+
+  it('still makes an editable shape with the Fine Pen, as see-through as the pen', () => {
+    const { objects, draw } = setup({ penOpacityOverride: 0.6 });
+    draw(line, 800);
+    expect(objects[0] as ShapeObject).toMatchObject({ type: 'shape', shapeType: 'line', opacity: 0.6 });
+  });
+
+  it('closes an outline and reaches every corner', () => {
+    const path = neatOutline({ shapeType: 'rectangle', start: { x: 0, y: 0 }, end: { x: 100, y: 60 } }, 6);
+    expect(path[0]).toEqual(path[path.length - 1]);
+    for (const corner of [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }]) expect(path).toContainEqual(corner);
+  });
+});
+
+describe('large sizes', () => {
+  it('spreads dots and dashes out, and leaves the usual sizes alone', () => {
+    const dotted = PenRegistry.get('dotted')!, dashed = PenRegistry.get('dashed')!;
+    expect(patternForSize(dotted, 5).spacing).toBe(14);
+    expect(patternForSize(dotted, 50).spacing).toBeGreaterThan(50);
+    expect(patternForSize(dashed, 4)).toEqual({ spacing: 12, dashLength: 16 });
+    expect(patternForSize(dashed, 50).dashLength).toBeGreaterThan(50);
+  });
+
+  it('does not change the shared pen when crayon texture is changed', () => {
+    const before = { ...PenRegistry.get('crayon')! };
+    const { draw } = setup({ activePenId: 'crayon', penTextureDensityOverride: 0.9, penRoughnessOverride: 0.1 });
+    draw(line);
+    expect(PenRegistry.get('crayon')).toEqual(before);
+  });
+});
+
+describe('Magic Pen', () => {
+  it('draws ink in the chosen colour and size that fades after the chosen time', () => {
+    const { objects, faded, draw } = setup({ activePenId: 'magic', magicPenDuration: 1000, penColorOverride: '#dc2626', penSizeOverride: 12 });
+    draw(line);
+    expect(objects).toHaveLength(0);
+    expect(faded[0]).toMatchObject({ maxAge: 1000, color: '#dc2626', width: 12, penId: 'magic' });
+  });
+
+  it('keeps the ink on the page when it is set never to fade', () => {
+    const { objects, faded, draw } = setup({ activePenId: 'magic', magicPenDuration: 0 });
+    draw(line);
+    expect(faded).toHaveLength(0);
+    expect(objects[0]).toMatchObject({ penId: 'magic' });
+  });
+
+  it('highlights see-through', () => {
+    const { faded, draw } = setup({ activePenId: 'magic', magicPenMode: 'highlight' });
+    draw(line);
+    expect(faded[0].opacity).toBeLessThan(0.6);
+    expect(faded[0].penSettings?.magicEffect).toBe('highlight');
+  });
+
+  it.each([['spotlight', 'setSpotlight'], ['magnifier', 'setMagnifier']] as const)('moves the %s instead of drawing', (magicPenMode, call) => {
+    const { engine, objects, faded, draw } = setup({ activePenId: 'magic', magicPenMode });
+    draw(line);
+    expect(engine[call]).toHaveBeenCalled();
+    expect(engine[call].mock.lastCall?.[0]).toEqual(line[line.length - 1]);
+    expect([...objects, ...faded]).toHaveLength(0);
+  });
+});
+
+it('shows the colour the pen will really use', () => {
+  const settings = { tool: 'pen', activePenId: 'fine', color: '#111111', penColorOverride: '#dc2626' } as ToolSettings;
+  expect(drawingColour(settings)).toBe('#dc2626');
+  expect(drawingColour({ ...settings, tool: 'shape' })).toBe('#111111');
+});

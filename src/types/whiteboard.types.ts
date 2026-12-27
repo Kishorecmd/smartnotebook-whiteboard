@@ -374,9 +374,8 @@ export interface ToolSettings {
   
   /** Magic Pen specific settings */
   magicPenMode: 'ink' | 'spotlight' | 'magnifier' | 'highlight';
-  magicPenDuration: number; // 0 means 'Never'
+  magicPenDuration: number; // 0 means the ink stays on the page
   magicPenMagnification: number; // e.g. 1.5, 2.0
-  magicPenPermanent: boolean;
 }
 
 export interface ObjectTransformState {

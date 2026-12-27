@@ -1,3 +1,4 @@
+import { isDarkColour } from '../utils/color.utils';
 import {
   WhiteboardPage,
   FreehandStroke,
@@ -521,11 +522,12 @@ export class ExportService {
     const { cache: imageCache, sourceByObjectId, temporaryObjectUrls } = await preloadPageImages(page);
     try {
       const objects = [...page.objects].sort((a, b) => a.zIndex - b.zIndex);
+      const onDark = includeBackground && isDarkColour(page.background);
       for (const obj of objects) {
         if (obj.visible === false) continue;
 
         if (obj.type === 'stroke') {
-          StrokeRenderer.renderStroke(ctx, obj as FreehandStroke);
+          StrokeRenderer.renderStroke(ctx, obj as FreehandStroke, onDark);
         } else if (obj.type === 'shape') {
           ShapeRenderer.renderShape(ctx, obj as ShapeObject);
         } else if (obj.type === 'text') {

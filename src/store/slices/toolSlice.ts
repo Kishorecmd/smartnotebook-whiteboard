@@ -1,4 +1,4 @@
-import { ShapeType, StrokeStyle } from '../../types';
+import { ShapeType, StrokeStyle, ToolSettings } from '../../types';
 import { PenRegistry } from '../../drawing/pens';
 import type { PenOverrides, SliceCreator, ToolSlice } from '../types';
 
@@ -47,6 +47,12 @@ const persist = (key: string, value: unknown) => {
   }
 };
 
+/** The colour the tool in hand will really draw with. */
+export const drawingColour = (settings: ToolSettings): string =>
+  settings.tool === 'pen'
+    ? settings.penColorOverride || PenRegistry.getOrDefault(settings.activePenId).color || settings.color
+    : settings.color;
+
 export const createToolSlice: SliceCreator<ToolSlice> = (set, get) => ({
   toolSettings: {
     autoGrouping: loadAutoGrouping(),
@@ -79,7 +85,6 @@ export const createToolSlice: SliceCreator<ToolSlice> = (set, get) => ({
     magicPenMode: 'ink',
     magicPenDuration: 3000,
     magicPenMagnification: 2.0,
-    magicPenPermanent: false,
     ...(() => {
       const remembered = loadPenOverrides()[loadActivePen()];
       return {

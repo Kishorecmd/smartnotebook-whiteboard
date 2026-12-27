@@ -28,6 +28,15 @@ export const MARKER_PALETTE: ColorPreset[] = [
   { name: 'Highlighter Purple', value: '#c084fc' },
 ];
 
+/** True for a blackboard-like page colour, where darkening ink would disappear. */
+export function isDarkColour(colour: string): boolean {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim())?.[1];
+  if (!hex) return false;
+  const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 < 110;
+}
+
 export function hexToRgba(hex: string, alpha: number = 1): string {
   let cleaned = hex.replace('#', '');
   if (cleaned.length === 3) {

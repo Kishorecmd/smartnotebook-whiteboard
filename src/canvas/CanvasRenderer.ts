@@ -29,6 +29,7 @@ import { AudioCardRenderer, AudioCardState } from '../media/audio/AudioCardRende
 import { MediaManager } from '../media/MediaManager';
 import { PdfRenderer } from '../media/pdf/PdfRenderer';
 import { getObjectBoundingBox, boxesIntersect } from '../utils';
+import { isDarkColour } from '../utils/color.utils';
 
 export interface CanvasRendererOptions {
   canvas: HTMLCanvasElement;
@@ -463,6 +464,7 @@ export class CanvasRenderer {
     // 4. Viewport culling calculation
     const visibleBounds = this.transformer.getVisibleWorldBounds(this.width, this.height);
     const zoom = this.transformer.getZoom();
+    const onDark = isDarkColour(this.background);
 
     for (let i = 0; i < this.objects.length; i++) {
       const obj = this.objects[i];
@@ -475,7 +477,7 @@ export class CanvasRenderer {
       }
 
       if (obj.type === 'stroke') {
-        StrokeRenderer.renderStroke(ctx, obj);
+        StrokeRenderer.renderStroke(ctx, obj, onDark);
       } else if (obj.type === 'shape') {
         ShapeRenderer.renderShape(ctx, obj);
       } else if (obj.type === 'text') {
@@ -546,7 +548,7 @@ export class CanvasRenderer {
       keepAnimating = true;
       const fade = 1 - (age / MAX_AGE);
       ctx.save();
-      StrokeRenderer.renderStroke(ctx, { ...stroke, opacity: stroke.opacity * fade });
+      StrokeRenderer.renderStroke(ctx, { ...stroke, opacity: stroke.opacity * fade }, onDark);
       ctx.restore();
     }
 

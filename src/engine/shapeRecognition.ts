@@ -98,3 +98,39 @@ export function recogniseShape(points: Point[], minSize: number): RecognisedShap
   }
   return { shapeType: best.shapeType, start, end: { x: maxX, y: maxY } };
 }
+
+/**
+ * The recognised shape as a path the same pen can draw, so a neat highlighter line
+ * is still see-through and a neat crayon circle still looks like crayon. Closed
+ * shapes start halfway along a side, where the ends meet without a notch.
+ */
+export function neatOutline({ shapeType, start, end }: RecognisedShape, step: number): Point[] {
+  const along = (a: Point, b: Point): Point[] => {
+    const count = Math.max(2, Math.min(200, Math.round(distance(a, b) / step)));
+    return Array.from({ length: count + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / count, y: a.y + ((b.y - a.y) * i) / count }));
+  };
+  if (shapeType === 'line') return along(start, end);
+
+  const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x);
+  const top = Math.min(start.y, end.y), bottom = Math.max(start.y, end.y);
+  const cx = (left + right) / 2, cy = (top + bottom) / 2;
+  if (shapeType === 'circle' || shapeType === 'ellipse') {
+    let rx = (right - left) / 2, ry = (bottom - top) / 2;
+    if (shapeType === 'circle') rx = ry = Math.min(rx, ry);
+    const count = Math.max(48, Math.min(240, Math.round((Math.PI * (rx + ry)) / step)));
+    return Array.from({ length: count + 1 }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2;
+      return { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) };
+    });
+  }
+
+  const corners: Point[] = shapeType === 'triangle'
+    ? [{ x: cx, y: top }, { x: right, y: bottom }, { x: left, y: bottom }]
+    : shapeType === 'diamond'
+      ? [{ x: cx, y: top }, { x: right, y: cy }, { x: cx, y: bottom }, { x: left, y: cy }]
+      : [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }];
+  const middle = { x: (corners[0].x + corners[1].x) / 2, y: (corners[0].y + corners[1].y) / 2 };
+  const stops = [middle, ...corners.slice(1), corners[0], middle];
+  // Each corner appears twice, which keeps it sharp when the path is smoothed.
+  return stops.slice(1).flatMap((stop, i) => along(stops[i], stop));
+}
