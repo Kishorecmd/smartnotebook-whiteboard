@@ -12,7 +12,7 @@ Written and last updated 27 December 2026. Commands are for PowerShell.
 
 | Site | Live commit | What it brought |
 |---|---|---|
-| Whiteboard | 319f099 on `main` | Pull requests 2, 3 and 4. Pull request 5 followed. All are listed below |
+| Whiteboard | 40fbca6 on `main` | Pull requests 2 to 15, listed below |
 | ERP | 1922ffac on `clean-main` | `teacher-app/class-day`: a class's whole day with each subject teacher's name and photo, for its class teacher only |
 | LMS | Not changed by this work | The word of the day reads its public picture dictionary |
 
@@ -20,13 +20,27 @@ What teachers and families got on the whiteboard:
 
 - **Pull request 2** (350d14b):
   - **Easier design** for TV, tablet and phone, with home page themes, ready-made screens and lesson pages that fill a TV.
-  - **Admissions presentation:** an **Admissions** button opens it in a new tab. Anyone with the address can open it, without signing in: `https://whiteboard.jaihind.school/?experience=admissions`.
+  - **Admissions presentation:** it opens in a new tab. Anyone with the address can open it, without signing in: `https://whiteboard.jaihind.school/?experience=admissions`.
   - **Older TVs:** built to open on browsers from about Chrome 87 (late 2020).
   - **PDF slides:** **Import as Slides** shows the whole page, and **Fit page** stops above the toolbars.
   - **My boards in accounts**, switched off.
 - **Pull request 3** (493fe4c), the home page: word of the day from the LMS picture dictionary, class and subject teachers' photos, the present and absent names (never in Student mode), and Trichy weather that opens a full-screen lesson.
 - **Pull request 4** (319f099): the **Jaihind EduPlay** lesson template opens with a **Daily learning** page. Animated GIF and WebP pictures now move on the board. Older TVs may show them still.
-- **Pull request 5**, after 319f099: the admissions presentation says classes run from Nursery to Grade 5, and calls the older-student activity a taste of future grades.
+- **Pull request 5** (9c038ef): the admissions presentation says classes run from Nursery to Grade 5, and calls the older-student activity a taste of future grades.
+- **Pull request 6** (ed0b296), Board and Screens:
+  - A purple and white toolbar and top bar with the school logo, and five quick pen colours at the top on wide screens.
+  - A **Daily learning** button on the classroom pages: day, time, week, month and year, each with a question and an answer.
+  - **Arrange** puts the widgets on a screen in one row, and **Undo layout** puts them back.
+  - The board's **Admissions** button moved into the menu (three lines), as **Admissions presentation**. The home page has a link too.
+- **Pull request 7** (b5da369), the 13 pens: a tap leaves a dot, the toolbar **Colour** button changes the pen in use, Magic Pen settings work, neat shapes keep the look of the pen, and Marker and Highlighter show on the blackboard. The size and colour buttons are bigger.
+- **Pull request 8** (71733f4): Learning games has pictures on its cards.
+- **Pull request 9** (35cc132): the selected tool stays readable under the mouse and after a tap.
+- **Pull request 10** (475bd2a): the panels that open from the toolbar are purple like the toolbar.
+- **Pull request 11** (bf374e1): the Lesson Library has coloured cards and a subject filter, and Teaching tools has a **Compact** list.
+- **Pull request 12** (ce95102): a smaller Pens panel. It opens with colours and size. Tap the pen's name to choose another pen, and **Settings** for opacity, neat shapes and Magic Pen.
+- **Pull request 13** (41bf632): a smoother Crayon, with **Soft**, **Classic** and **Heavy** beside its colours.
+- **Pull request 14** (ef4c47f): a smaller Shapes panel with **Shapes**, **Fill** and **Border** tabs, and a smoother Fountain Pen.
+- **Pull request 15** (40fbca6): the Calligraphy pen makes thick and thin strokes by itself, for finger, mouse and stylus.
 
 After signing in, the school reported that the teacher photos and student names all show.
 
@@ -55,7 +69,7 @@ After signing in, the school reported that the teacher photos and student names 
 - [ ] hPanel, LMS and whiteboard apps: write down whether **Auto-deployment** is on. It normally is, and then merging a pull request into `main` **is** releasing.
       LMS: on / off  Whiteboard: **on** (each merge on 27 December went live by itself in one to two minutes)
 - [ ] hPanel, LMS and whiteboard apps, **Deployments**: write down the commit in the row marked **Current**. This is the version to go back to.
-      LMS: ____________  Whiteboard: 319f099 on 27 December, unless something newer is live
+      LMS: ____________  Whiteboard: 40fbca6 on 27 December, unless something newer is live
 - [x] My boards is off on the whiteboard: `/api/health` shows `"myBoards":false`.
 - [ ] Teachers know the whiteboard looks different, and the admissions team knows where the presentation is.
 
@@ -157,6 +171,7 @@ curl.exe -s -o NUL -w "%{http_code}" -X POST "https://lms.jaihind.school/api/whi
 ## 3. Whiteboard, with My boards off: done on 27 December 2026
 
 - [x] [Pull request 2](https://github.com/Kishorecmd/smartnotebook-whiteboard/pull/2), [3](https://github.com/Kishorecmd/smartnotebook-whiteboard/pull/3) and [4](https://github.com/Kishorecmd/smartnotebook-whiteboard/pull/4) are merged into `main` and live. The live site serves the new version.
+- [x] Pull requests 5 to 15 followed on the same day and are live too.
 
 **For any later whiteboard change:** merging into `main` puts it live by itself. Each deployment restarts the app and signs teachers out of the classroom screen, so merge outside lessons.
 
@@ -169,6 +184,9 @@ curl.exe -s https://whiteboard.jaihind.school/api/health
 - [x] It contains `"myBoards":false` and `"lmsLink":true`.
 - [x] Classroom sign-in works, and the teacher photos and student names show (reported by the school).
 - [x] The home page shows the word of the day and the weather, and the Daily learning page opens with moving pictures (checked on a computer).
+- [x] The selected Pen button stays readable under the mouse (checked on a computer, on the live site).
+- [x] All 13 pens in the smaller Pens panel, the smaller Shapes panel, the Lesson Library and Teaching tools work at laptop, TV, tablet and phone sizes (checked on a computer, not on the live site).
+- [ ] The pens and the new toolbar on a real TV, tablet and phone: section G of the checklist.
 - [ ] On a computer, phone and TV: the board opens, draws, saves on the device, and old saved boards are still in My boards.
 - [ ] A lesson opened from the LMS saves.
 - [ ] `https://whiteboard.jaihind.school/?experience=admissions` opens, plays its sound, and **Next** can be seen on the TV and a phone.
@@ -177,10 +195,21 @@ curl.exe -s https://whiteboard.jaihind.school/api/health
 
 **Way back:** see "The way back for the LMS and whiteboard" in step 0, and undo only the pull request that caused the problem. Boards saved on devices stay there.
 
+- **Some need others undone first**, or GitHub reports a conflict or the new build fails. Tried on a copy on 27 December: 4, 5, 8, 9, 10, 11 and 15 can each be undone alone. **12 to 15** build on each other: undo 15 first, then 14, 13 and 12, and stop at the one you need. For **7**, undo 15, 14, 13, 12, 10, then 7. If 10 is left in, the new build fails and GitHub does not warn about it. For **6**, undo 10, then 9, then 6. For **3**, undo 10, 9, 6, then 3.
+- Undo **15**: the earlier Calligraphy pen returns.
+- Undo **14**: the larger Shapes panel and the earlier Fountain Pen return.
+- Undo **13**: the earlier Crayon returns, and its textures move back under **Settings**.
+- Undo **12**: the larger Pens panel returns, with every pen and setting on one page.
+- Undo **11**: the Lesson Library and Teaching tools look as before. Saved templates stay.
+- Undo **10**: the panels are green again.
+- Undo **9**: the selected tool's icon and name almost disappear under the mouse or after a tap.
+- Undo **8**: Learning games has its earlier cards.
+- Undo **7**: the pens go back to their earlier faults. Drawings are kept, but some lines may look a little different.
+- Undo **6**: the toolbar is green again, and the Daily learning button and Arrange go.
 - Undo **5**: the admissions page offers "Older students" again, without saying that classes stop at Grade 5.
 - Undo **4**: the Daily learning page goes, and moving pictures stand still.
 - Undo **3**: the home page goes back to the earlier word, weather and attendance cards. The ERP change can stay: nothing else uses it.
-- Undo **2** only as a last step, and undo 4 and 3 first. This takes away the admissions presentation, and older TVs go blank again. The version from before it is probably no longer in hPanel's list, because more than two deployments followed.
+- Undo **2** only as a last step, and undo 15 down to 3 first, newest first. This takes away the admissions presentation, and older TVs go blank again. The version from before it is probably no longer in hPanel's list, because more than two deployments followed.
 
 This is a good place to stop for a few days while teachers get used to the new design.
 
