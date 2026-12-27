@@ -254,6 +254,7 @@ export const HeaderBar: React.FC = () => {
       </div>
       <div className="wb-header-actions">
         <button className="wb-header-button wb-classroom-link" onClick={() => window.dispatchEvent(new Event('jhw-open-classroom'))}><LayoutDashboard size={16} /><span>Classroom</span></button>
+        <a className="wb-header-button" href="/?experience=admissions" target="_blank" rel="noopener noreferrer" title="Open the interactive school admissions presentation">Admissions ↗</a>
         <button className="wb-header-button wb-boards-link" onClick={() => setSavedDocsModalOpen(true)}><FolderOpen size={16} /><span>My boards</span></button>
         <button className="wb-header-button wb-export-link" onClick={() => setExportModalOpen(true)}><Download size={16} /><span>Share</span></button>
         <button className="wb-present-button" aria-label="Present" onClick={present}><Play size={15} /><span>Present</span></button>

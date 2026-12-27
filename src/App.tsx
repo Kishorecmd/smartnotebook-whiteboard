@@ -33,6 +33,7 @@ import { startRemoteNavigation } from './input/remoteNavigation';
 import { accountMessage, loadAccount, saveBoardWhereItLives, takeSignInResult } from './boards/account';
 
 const LmsWhiteboard = lazy(() => import('./lms/LmsWhiteboard'));
+const Admissions = lazy(() => import('./admissions/Admissions'));
 
 const WhiteboardApp: React.FC = () => {
   const [classroomMode, setClassroomMode] = useState(() => {
@@ -192,6 +193,7 @@ if (lmsMode) StorageService.isolateSession('lms');
 
 export const App: React.FC = () => {
   if (lmsMode) return <Suspense fallback={null}><LmsWhiteboard mode={lmsMode} /></Suspense>;
+  if (new URLSearchParams(window.location.search).get('experience') === 'admissions') return <Suspense fallback={<p style={{padding:40,color:'#244e40'}}>Opening your Jaihind journey…</p>}><Admissions /></Suspense>;
   const joinCode = new URLSearchParams(window.location.search).get('join')?.trim().toUpperCase();
   return joinCode ? <StudentResponseView code={joinCode} /> : <WhiteboardApp />;
 };
