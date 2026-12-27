@@ -28,6 +28,7 @@ const BACKGROUND_PRESETS: BackgroundPreset[] = [
   { name: 'Dark Slate', color: '#0f172a', type: 'plain', icon: <Square className="w-4 h-4 fill-slate-900 text-slate-700" /> },
   { name: 'Blackboard', color: '#064e3b', type: 'plain', icon: <Square className="w-4 h-4 fill-emerald-950 text-emerald-800" /> },
   { name: 'Grid Paper', color: '#f8fafc', type: 'grid', icon: <Grid className="w-4 h-4 text-blue-500" /> },
+  { name: 'Graph Paper', color: '#ffffff', type: 'graph', icon: <Grid className="w-4 h-4 text-indigo-600" /> },
   { name: 'Dot Grid', color: '#f8fafc', type: 'dots', icon: <div className="w-4 h-4 flex items-center justify-center font-black text-xs text-blue-500">•</div> },
   { name: 'Lined Paper', color: '#f8fafc', type: 'lines', icon: <FileText className="w-4 h-4 text-blue-500" /> },
   { name: 'Handwriting', color: '#fffdf8', type: 'handwriting', icon: <FileText className="w-4 h-4 text-rose-500" /> },
