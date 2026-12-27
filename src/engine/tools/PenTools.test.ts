@@ -14,6 +14,7 @@ function recorder() {
   const calls: { op: string; blend: string; alpha: number; radius?: number }[] = [];
   let radius: number | undefined;
   const ctx: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
+  const path: Point[] = [];
   const saved: { alpha: unknown; blend: unknown }[] = [];
   ctx.save = () => saved.push({ alpha: ctx.globalAlpha, blend: ctx.globalCompositeOperation });
   ctx.restore = () => { const last = saved.pop(); if (last) { ctx.globalAlpha = last.alpha; ctx.globalCompositeOperation = last.blend; } };
@@ -23,11 +24,12 @@ function recorder() {
   for (const op of ['fill', 'stroke']) {
     ctx[op] = () => calls.push({ op, blend: String(ctx.globalCompositeOperation), alpha: Number(ctx.globalAlpha), radius });
   }
+  ctx.moveTo = ctx.lineTo = (x: number, y: number) => path.push({ x, y });
   ctx.createPattern = () => null;
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, path };
 }
 
-function setup(overrides: Partial<ToolSettings> = {}) {
+function setup(overrides: Partial<ToolSettings> = {}, pointerType = "mouse") {
   const objects: WhiteboardObject[] = [];
   const faded: FreehandStroke[] = [];
   const settings = { tool: 'pen', activePenId: 'fine', color: '#0f172a', holdForShape: true, magicPenMode: 'ink', magicPenDuration: 3000, magicPenMagnification: 2, ...overrides } as ToolSettings;
@@ -43,7 +45,7 @@ function setup(overrides: Partial<ToolSettings> = {}) {
     setSpotlight: vi.fn(), setMagnifier: vi.fn(),
   };
   const tool = new PenFamilyTool();
-  const event = { pointerId: 1, pointerType: 'mouse', shiftKey: false } as PointerEvent;
+  const event = { pointerId: 1, pointerType, shiftKey: false } as PointerEvent;
   const board = engine as unknown as WhiteboardEngine;
   const draw = (points: Point[], hold = 0) => {
     tool.onPointerDown(points[0], points[0], event, board);
@@ -51,7 +53,7 @@ function setup(overrides: Partial<ToolSettings> = {}) {
     if (hold) vi.advanceTimersByTime(hold);
     tool.onPointerUp(points[points.length - 1], points[points.length - 1], event, board);
   };
-  return { engine, objects, faded, draw };
+  return { engine, objects, faded, draw, event, tool, board };
 }
 
 const line = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, y: 100 + Math.sin(i) }));
@@ -63,8 +65,14 @@ describe('a tap', () => {
   it.each(BUILT_IN_PENS.filter((pen) => pen.id !== 'magic').map((pen) => pen.id))('leaves a dot with the %s pen', (activePenId) => {
     const { objects, draw } = setup({ activePenId });
     draw([{ x: 50, y: 50 }]);
-    const { ctx, calls } = recorder();
+    const { ctx, calls, path } = recorder();
     StrokeRenderer.renderStroke(ctx, objects[0] as FreehandStroke);
+    if (activePenId === 'calligraphy') {
+      expect(calls).toMatchObject([{ op: 'fill' }]);
+      expect(path).toHaveLength(4);
+      expect(new Set(path.map(p => p.x)).size).toBe(4);
+      return;
+    }
     expect(calls[0].op).toBe('fill');
     expect(calls[0].radius).toBeGreaterThan(0.7);
   });
@@ -217,5 +225,90 @@ describe('wax crayon', () => {
     expect(mean(classic)).toBeGreaterThan(mean(soft) + 25);
     expect(mean(heavy)).toBeGreaterThan(mean(classic) + 25);
     expect(new Set(heavy).size).toBeGreaterThan(20);
+  });
+});
+
+describe('Fountain input', () => {
+  it.each(['mouse', 'touch'])('gives %s a thinner upstroke and a fuller downstroke', pointer => {
+    const { objects, draw } = setup({ activePenId: 'fountain' }, pointer);
+    draw([{ x: 0, y: 80 }, { x: 12, y: 0 }, { x: 24, y: 80 }]);
+    const stroke = objects[0] as FreehandStroke;
+    expect(stroke.points).toHaveLength(3);
+    expect(stroke.points[1].pressure).toBeLessThan(0.2);
+    expect(stroke.points[2].pressure).toBeGreaterThan(0.7);
+    const { ctx, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, stroke);
+    expect(calls).toMatchObject([{ op: 'fill', alpha: 1 }]);
+  });
+
+  it('uses real stylus pressure and keeps a thin finish after release', () => {
+    const { objects, event, tool, board } = setup({ activePenId: 'fountain' }, 'pen');
+    const start = { x: 0, y: 0 }, end = { x: 20, y: 80 };
+    tool.onPointerDown(start, start, { ...event, pressure: 0.9 }, board);
+    tool.onPointerMove(end, end, { ...event, pressure: 0.08 }, board);
+    tool.onPointerUp(end, end, { ...event, pressure: 0 }, board);
+    expect((objects[0] as FreehandStroke).points.map(p => p.pressure)).toEqual([0.9, 0.08]);
+  });
+});
+
+describe('pen family drawing and replay', () => {
+  it.each(BUILT_IN_PENS.map(p => p.id))('draws and replays %s with the selected ink and width', activePenId => {
+    const { draw, objects, faded } = setup({ activePenId, penSizeOverride: 7, penColorOverride: '#2158ce' });
+    draw(line);
+    const strokes = [...objects, ...faded] as FreehandStroke[];
+    expect(strokes).toHaveLength(1);
+    const stroke = strokes[0];
+    expect(stroke).toMatchObject({ penId: activePenId, color: '#2158ce', width: 7 });
+    const { ctx, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, stroke);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(c => c.alpha > 0 && c.alpha <= 1)).toBe(true);
+    expect(ctx.globalAlpha).toBe(1);
+  });
+});
+
+describe('automatic calligraphy', () => {
+  function sample(points: Point[], size = 10) {
+    const { draw, objects } = setup({ activePenId: 'calligraphy', penSizeOverride: size, penOpacityOverride: 0.6 });
+    draw(points);
+    const stroke = objects[0] as FreehandStroke;
+    const { ctx, path, calls } = recorder();
+    StrokeRenderer.renderStroke(ctx, stroke);
+    return { stroke, path, calls };
+  }
+
+  it('makes upstrokes finer than downstrokes and automatically sets the nib for each size', () => {
+    const start = { x: 0, y: 0 };
+    const up = sample([start, { x: 100, y: -80 }]);
+    const down = sample([start, { x: 100, y: 80 }]);
+    const width = (path: Point[], slope: number) => {
+      const projections = path.map(p => p.y - p.x * slope);
+      return Math.max(...projections) - Math.min(...projections);
+    };
+    expect(width(down.path, 0.8)).toBeGreaterThan(3 * width(up.path, -0.8));
+    expect(up.stroke.penSettings?.autoNib).toBe(true);
+    expect(sample(line, 2).stroke.penSettings?.nibAngle).not.toBe(up.stroke.penSettings?.nibAngle);
+  });
+
+  it('keeps a sharp turn and the same opacity when retracing a line', () => {
+    const { path, calls, stroke } = sample([{x:0,y:0},{x:60,y:75},{x:0,y:0}]);
+    expect(Math.max(...path.map(p => p.y))).toBeGreaterThan(75);
+    expect(calls).toMatchObject([{op:'fill',alpha:0.6}]);
+    const again = recorder();
+    StrokeRenderer.renderStroke(again.ctx, stroke);
+    expect(again.path).toEqual(path);
+  });
+
+  it.each(['touch', 'mouse', 'pen'])('adapts to %s input and keeps the last pressure at lift', pointer => {
+    const { tool, board, objects, event } = setup({ activePenId: 'calligraphy' }, pointer);
+    const a = { x: 0, y: 0 }, b = { x: 30, y: 30 }, c = { x: 60, y: 60 };
+    tool.onPointerDown(a, a, { ...event, timeStamp: 10, pressure: 0.4 }, board);
+    tool.onPointerMove(b, b, { ...event, timeStamp: 210, pressure: 0.9 }, board);
+    tool.onPointerMove(c, c, { ...event, timeStamp: 220, pressure: 0.1 }, board);
+    tool.onPointerUp(c, c, { ...event, timeStamp: 230, pressure: 0 }, board);
+    const points = (objects[0] as FreehandStroke).points;
+    expect(points).toHaveLength(3);
+    expect(points[1].pressure).toBeGreaterThan(points[2].pressure!);
+    if (pointer === 'pen') expect(points[2].pressure).toBeCloseTo(0.1);
   });
 });

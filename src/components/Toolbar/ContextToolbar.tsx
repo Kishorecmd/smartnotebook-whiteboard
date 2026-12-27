@@ -33,15 +33,16 @@ export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, o
   );
 
   return (
-    <div 
+    <div
+      data-panel={activePopover}
       className="context-toolbar-popover scrollbar-none fixed left-1/2 z-40 animate-fade-in pointer-events-auto"
     >
-      <div className="wb-pop-head">
+      {activePopover !== 'shape' && <div className="wb-pop-head">
         <span>{TITLES[activePopover]}</span>
         <button type="button" onClick={onClose} className="context-toolbar-close" aria-label="Close tool options" title="Close tool options">
           <X className="h-5 w-5" />
         </button>
-      </div>
+      </div>}
       {activePopover === 'color' && (
         <ColorPalette
           selectedColor={drawingColour(toolSettings)}
@@ -58,6 +59,7 @@ export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, o
 
       {activePopover === 'shape' && (
         <ShapePicker
+          onClose={onClose}
           currentShape={toolSettings.shapeType || 'rectangle'}
           currentColor={toolSettings.color}
           fillColor={toolSettings.shapeFillColor || 'transparent'}

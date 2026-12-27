@@ -10,6 +10,7 @@ import {
   tracePath,
   StrokeVertex,
 } from './PenEngine';
+import { drawNib } from './Calligraphy';
 import { CrayonRenderer } from './crayon/CrayonRenderer';
 
 /**
@@ -39,6 +40,13 @@ export class PenRenderer {
     ctx.lineCap = preset.lineCap;
     ctx.lineJoin = 'round';
     ctx.globalCompositeOperation = preset.compositeMode;
+
+    // Older strokes retain the original variable-width rendering.
+    if (preset.renderMode === 'nib' && preset.autoNib) {
+      drawNib(ctx, points, preset, size);
+      ctx.restore();
+      return;
+    }
 
     // A tap should leave a mark, whatever the pen.
     if (isTap(points, size)) {
@@ -115,7 +123,7 @@ export class PenRenderer {
 
     // A flat nib also needs its joints filled, or thin gaps open up on curves.
     const nib = preset.renderMode === 'nib';
-    if (nib || opacity < 1) {
+    if (nib || preset.id === 'fountain' || opacity < 1) {
       fillRibbon(ctx, vertices, !nib);
       return;
     }

@@ -77,6 +77,7 @@ export interface FreehandStroke extends BaseWhiteboardObject {
     dashLength?: number;
     texture?: number;
     nibAngle?: number;
+    autoNib?: boolean;
     glowIntensity?: number;
     minWidthRatio?: number;
     maxWidthRatio?: number;

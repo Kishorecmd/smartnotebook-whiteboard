@@ -1,3 +1,4 @@
+import { automaticNib } from '../../drawing/pens/Calligraphy';
 import { ITool } from './ITool';
 import { FreehandStroke, Point } from '../../types';
 import { createStrokeObject, createShapeObject } from '../../models';
@@ -14,6 +15,8 @@ import type { WhiteboardEngine } from '../WhiteboardEngine';
  */
 interface ActiveStroke {
   startedAt: number;
+  sampleTime: number;
+  zoom: number;
   preset: PenPreset;
   points: Point[];
   color: string;
@@ -60,6 +63,7 @@ export class PenFamilyTool implements ITool {
 
     // A copy: the registered preset is shared, so it must stay as it is.
     const preset: PenPreset = { ...base, ...patternForSize(base, size) };
+    if (preset.id === 'calligraphy') Object.assign(preset, automaticNib(size));
     if (preset.renderMode === 'crayon') {
       // Pick the grain once, then carry it through previews, shape snaps and undo.
       preset.textureSeed = Math.floor(Math.random() * 0x7fffffff);
@@ -72,6 +76,42 @@ export class PenFamilyTool implements ITool {
 
   private pointWithPressure(point: Point, e: PointerEvent): Point {
     return { ...point, pressure: readPointerPressure(e) };
+  }
+
+  private appendPoint(active: ActiveStroke, point: Point, e: PointerEvent, lifting = false): void {
+    const last = active.points[active.points.length - 1];
+    const dx = point.x - last.x;
+    const dy = point.y - last.y;
+    const distance = Math.hypot(dx, dy);
+    const variable = active.preset.renderMode === 'tapered' || active.preset.renderMode === 'nib';
+    // Pointer-up often repeats the last coordinate with zero pressure. Repeating
+    // it would widen a light stroke and lose the final calligraphy nib angle.
+    if (variable && distance < 0.001) return;
+    const next = this.pointWithPressure(point, e);
+    if (variable && e.pointerType === 'pen' && lifting && !e.pressure) {
+      next.pressure = last.pressure;
+    } else if (active.preset.autoNib) {
+      const previous = last.pressure ?? 0.5;
+      const elapsed = e.timeStamp - active.sampleTime;
+      active.sampleTime = e.timeStamp;
+      const travel = distance * active.zoom;
+      // A finger or mouse has no useful pressure. Faster sweeps lay down
+      // slightly less ink. Save the result in the point so replay is stable.
+      if (e.pointerType !== 'pen') {
+        const speed = elapsed > 0 ? travel / elapsed : 0.65;
+        const target = active.snapped ? 0.5 : 0.73 - Math.min(speed, 1.6) * 0.32;
+        next.pressure = previous + (target - previous) * (1 - Math.exp(-travel / 9));
+      } else if (e.pressure > 0) {
+        next.pressure = previous + (next.pressure! - previous) * (1 - Math.exp(-travel / 1.5));
+      } else next.pressure = previous;
+    } else if (active.preset.id === 'fountain' && e.pointerType !== 'pen' && !active.snapped) {
+      // Simulate nib pressure only for devices without a pressure signal.
+      // Smooth by distance so sparse and dense pointer events behave alike.
+      const target = 0.42 + 0.33 * dy / distance;
+      const previous = last.pressure ?? 0.5;
+      next.pressure = previous + (target - previous) * (1 - Math.exp(-distance / 4));
+    }
+    active.points.push(next);
   }
 
   private pushPreview(engine: WhiteboardEngine, pointerId: number, active: ActiveStroke): void {
@@ -95,6 +135,7 @@ export class PenFamilyTool implements ITool {
       dashLength: preset.dashLength,
       texture: preset.texture,
       nibAngle: preset.nibAngle,
+      autoNib: preset.autoNib,
       glowIntensity: preset.glowIntensity,
       minWidthRatio: preset.minWidthRatio,
       maxWidthRatio: preset.maxWidthRatio,
@@ -191,6 +232,8 @@ export class PenFamilyTool implements ITool {
 
     const active: ActiveStroke = {
       startedAt: Date.now(),
+      sampleTime: e.timeStamp,
+      zoom: engine.getTransformer().getZoom(),
       preset,
       points: [this.pointWithPressure(snapped, e)],
       color,
@@ -222,8 +265,8 @@ export class PenFamilyTool implements ITool {
       ? engine.getRulerSnapper().snapPoint(worldPoint, e.pointerId, e.shiftKey)
       : { ...worldPoint };
 
-    active.points.push(this.pointWithPressure(snapped, e));
     active.snapped ||= snapped.isSnapped;
+    this.appendPoint(active, snapped, e);
     this.watchForHold(engine, e.pointerId, active, snapped);
     if (!active.shape) this.pushPreview(engine, e.pointerId, active);
   }
@@ -261,7 +304,7 @@ export class PenFamilyTool implements ITool {
     const snapped: SnappedPoint = active.preset.supportsSnapping
       ? engine.getRulerSnapper().snapPoint(worldPoint, e.pointerId, e.shiftKey)
       : { ...worldPoint };
-    active.points.push(this.pointWithPressure(snapped, e));
+    this.appendPoint(active, snapped, e, true);
 
     engine.getRenderer().setActiveStroke(e.pointerId, null);
 

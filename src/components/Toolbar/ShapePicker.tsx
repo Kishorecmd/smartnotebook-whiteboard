@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Square,
+  Square, X,
   Circle,
   Triangle,
   Minus,
@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import { ShapeType, StrokeStyle } from '../../types';
 
+import './compact-shapes.css';
+
 interface ShapePickerProps {
+  onClose: () => void;
   currentShape: ShapeType;
   currentColor: string;
   fillColor: string;
@@ -27,14 +30,14 @@ interface ShapePickerProps {
 
 const SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] = [
   { type: 'rectangle', label: 'Rectangle', icon: <Square className="w-5 h-5" /> },
-  { type: 'rounded-rectangle', label: 'Rounded Rect', icon: <RectangleHorizontal className="w-5 h-5" /> },
+  { type: 'rounded-rectangle', label: 'Rounded', icon: <RectangleHorizontal className="w-5 h-5" /> },
   { type: 'circle', label: 'Circle', icon: <Circle className="w-5 h-5" /> },
-  { type: 'ellipse', label: 'Oval', icon: <Circle className="w-5 h-5" /> },
+  { type: 'ellipse', label: 'Oval', icon: <svg width="23" height="20" viewBox="0 0 24 20"><ellipse cx="12" cy="10" rx="10" ry="6" fill="none" stroke="currentColor" strokeWidth="2" /></svg> },
   { type: 'triangle', label: 'Triangle', icon: <Triangle className="w-5 h-5" /> },
   { type: 'line', label: 'Line', icon: <Minus className="w-5 h-5" /> },
   { type: 'arrow', label: 'Arrow', icon: <ArrowRight className="w-5 h-5" /> },
-  { type: 'star', label: '5-Point Star', icon: <Star className="w-5 h-5" /> },
-  { type: 'diamond', label: 'Diamond / Rhombus', icon: <Diamond className="w-5 h-5" /> },
+  { type: 'star', label: 'Star', icon: <Star className="w-5 h-5" /> },
+  { type: 'diamond', label: 'Diamond', icon: <Diamond className="w-5 h-5" /> },
 ];
 
 const FILL_PALETTE = [
@@ -58,7 +61,7 @@ const STROKE_STYLES: { type: StrokeStyle; label: string; dashClass: string }[] =
 ];
 
 export const ShapePicker: React.FC<ShapePickerProps> = ({
-  currentShape,
+  currentShape, currentColor, onClose, onSelectStrokeColor,
   fillColor,
   strokeStyle,
   strokeWidth,
@@ -67,124 +70,53 @@ export const ShapePicker: React.FC<ShapePickerProps> = ({
   onSelectStrokeStyle,
   onSelectStrokeWidth,
 }) => {
+  const [panel, setPanel] = React.useState<'Shapes' | 'Fill' | 'Border'>('Shapes');
+  const openLine = currentShape === 'line' || currentShape === 'arrow';
   return (
-    <div
-      className="p-4 bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-3xl shadow-2xl ring-1 ring-white/10 w-80 select-none animate-scale-up space-y-4"
-      onClick={(e) => e.stopPropagation()}
-    >
-      {/* 1. Shape Selection */}
-      <div>
-        <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-400 block mb-2">
-          Geometric Shape
-        </span>
-        <div className="grid grid-cols-4 gap-1.5">
-          {SHAPES.map((item) => {
-            const isSelected = currentShape === item.type;
-            return (
-              <button
-                key={item.type}
-                type="button"
-                onClick={() => onSelectShape(item.type)}
-                title={item.label}
-                className={`p-2.5 rounded-2xl flex flex-col items-center justify-center transition-all duration-200 ${
-                  isSelected
-                    ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/30 scale-105'
-                    : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white'
-                }`}
-              >
-                {item.icon}
-                <span className="text-[9px] mt-1 font-medium truncate max-w-full">
-                  {item.label.split(' ')[0]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+    <div className="shape-box">
+      <div className="shape-nav">
+        {(['Shapes', 'Fill', 'Border'] as const).map(label => (
+          <button type="button" key={label} aria-pressed={panel === label}
+            disabled={label === 'Fill' && openLine} onClick={() => setPanel(label)}>
+            {label === 'Fill' && (fillColor === 'transparent' ? <Ban size={15} /> :
+              <i style={{background:fillColor}} />)}
+            {label === 'Border' && <i style={{background:currentColor}} />}
+            {label}
+          </button>
+        ))}
+        <button type="button" aria-label="Close tool options" className="context-toolbar-close" onClick={onClose}><X size={18} /></button>
       </div>
-
-      {/* 2. Fill Color */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-400">
-            Shape Fill
-          </span>
-          <span className="text-xs text-slate-400 font-mono">
-            {fillColor === 'transparent' ? 'No fill' : fillColor}
-          </span>
+      {panel === 'Shapes' && <div className="shape-grid" role="group" aria-label="Choose shape">
+        {SHAPES.map(item => (
+          <button type="button" key={item.type} aria-pressed={currentShape === item.type}
+            onClick={() => onSelectShape(item.type)}>{item.icon}{item.label}</button>
+        ))}
+      </div>}
+      {panel === 'Fill' && <div className="shape-grid" role="group" aria-label="Fill colours">
+        {FILL_PALETTE.map(c => (
+          <button key={c.value} type="button" title={c.name} aria-label={c.name}
+            aria-pressed={fillColor === c.value} onClick={() => onSelectFillColor(c.value)}>
+            {c.value === 'transparent' ? <Ban size={22} /> : <i style={{background:c.value}} />}
+          </button>
+        ))}
+        <label title="Custom fill"><input type="color" aria-label="Custom fill"
+          value={fillColor === 'transparent' ? '#ffffff' : fillColor}
+          onChange={e => onSelectFillColor(e.target.value)} />Custom</label>
+      </div>}
+      {panel === 'Border' && <div className="shape-border">
+        <div role="group" aria-label="Border style">
+          <label title="Border colour"><input type="color" aria-label="Border colour" value={currentColor}
+            onChange={e => onSelectStrokeColor(e.target.value)} />Colour</label>
+          {STROKE_STYLES.map(st => <button key={st.type} type="button" aria-pressed={strokeStyle === st.type}
+            onClick={() => onSelectStrokeStyle(st.type)}>
+            <span style={{borderTop: '3px ' + st.type + ' currentColor',width:32}} />{st.label}
+          </button>)}
         </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {FILL_PALETTE.map((c) => {
-            const isSelected = fillColor === c.value;
-            return (
-              <button
-                key={c.name}
-                type="button"
-                onClick={() => onSelectFillColor(c.value)}
-                title={`Fill: ${c.name}`}
-                className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all duration-200 relative ${
-                  isSelected ? 'ring-2 ring-primary-400 scale-110 shadow-md' : 'hover:scale-105'
-                } ${c.value === 'transparent' ? 'bg-slate-800 border border-slate-700' : 'border border-slate-600/60'}`}
-                style={{ backgroundColor: c.value !== 'transparent' ? c.value : undefined }}
-              >
-                {c.value === 'transparent' && <Ban className="w-3.5 h-3.5 text-slate-400" />}
-              </button>
-            );
-          })}
+        <div role="group" aria-label="Border width">
+          {STROKE_WIDTHS.map(w => <button key={w} type="button" aria-pressed={strokeWidth === w}
+            onClick={() => onSelectStrokeWidth(w)}>{w} px</button>)}
         </div>
-      </div>
-
-      {/* 3. Stroke Style & Thickness */}
-      <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-3">
-        {/* Stroke Style */}
-        <div>
-          <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-400 block mb-1.5">
-            Border Style
-          </span>
-          <div className="flex bg-slate-800 rounded-xl p-1 gap-1">
-            {STROKE_STYLES.map((st) => {
-              const isSelected = strokeStyle === st.type;
-              return (
-                <button
-                  key={st.type}
-                  type="button"
-                  onClick={() => onSelectStrokeStyle(st.type)}
-                  className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
-                    isSelected
-                      ? 'bg-primary-500 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Stroke Width */}
-        <div>
-          <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-400 block mb-1.5">
-            Border Width
-          </span>
-          <div className="flex bg-slate-800 rounded-xl p-1 gap-1 items-center justify-between">
-            {STROKE_WIDTHS.map((w) => {
-              const isSelected = strokeWidth === w;
-              return (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => onSelectStrokeWidth(w)}
-                  className={`w-6 h-7 rounded-lg flex items-center justify-center transition-colors ${
-                    isSelected ? 'bg-primary-500 text-white font-bold' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <span className="text-[11px]">{w}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      </div>}
     </div>
   );
 };

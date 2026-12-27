@@ -3,6 +3,7 @@ import { PenFamilyPicker } from './PenFamilyPicker';
 import { Check, ChevronDown, SlidersHorizontal, X, Palette } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
 import { PenRegistry } from '../../drawing/pens';
+import { automaticNib, drawNib } from '../../drawing/pens/Calligraphy';
 import { getWaxPattern } from '../../drawing/pens/crayon/CrayonTexture';
 import { saveHoldForShape } from '../../store/slices/toolSlice';
 import { isDarkColour } from '../../utils/color.utils';
@@ -15,6 +16,22 @@ const MAGIC_MODES = [
 ] as const;
 
 const SIZE_PRESETS = [1, 2, 3, 5, 8, 12, 20, 30, 50];
+
+function NibSample({ color, size, opacity }: { color: string; size: number; opacity: number }) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  React.useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 104, 68);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = opacity;
+    const points = Array.from({ length: 48 }, (_, i) => ({
+      x: 14 + i * 1.6, y: 34 - 19 * Math.sin(i / 47 * Math.PI * 2),
+    }));
+    drawNib(ctx, points, { ...automaticNib(size), smoothing: 'high' }, Math.min(25, size * 2));
+  }, [color, size, opacity]);
+  return <canvas ref={ref} width={104} height={68} style={{width:52,height:34,background:isDarkColour(color) ? '#fff' : '#303854',borderRadius:8}} />;
+}
 
 const waxOptions = [
   { name: 'Soft', density: 0.3, roughness: 0.8 },
@@ -124,7 +141,8 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
 
       <div className="cp-width">
         <span aria-hidden="true" className="cp-preview">
-          <i style={{background:color, opacity, height:Math.min(size, 32)}} />
+          {preset.id === 'calligraphy' ? <NibSample color={color} size={size} opacity={opacity} /> :
+            <i style={{background:color, opacity, height:Math.min(size, 32)}} />}
         </span>
       <input
         type="range"
@@ -151,6 +169,7 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
         </div>
       )}
       </> : <div className="cp-settings">
+      {preset.id === 'calligraphy' && <small>Auto nib · Pressure follows your stylus or drawing speed.</small>}
       {inks && (
       <div className="flex items-center gap-2">
         <span className="w-12 shrink-0 text-xs font-semibold text-slate-400">Size</span>
