@@ -1,5 +1,6 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { PenFamilyPicker } from './PenFamilyPicker';
+import { Check, ChevronDown, SlidersHorizontal, X, Palette } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
 import { PenRegistry } from '../../drawing/pens';
 import { saveHoldForShape } from '../../store/slices/toolSlice';
@@ -14,12 +15,11 @@ const MAGIC_MODES = [
 
 const SIZE_PRESETS = [1, 2, 3, 5, 8, 12, 20, 30, 50];
 
-/**
- * Contextual controls for the pen in hand: type, colour, size and opacity.
- * Advanced rows only appear when the active pen actually uses them, so the bar
- * stays short for a Fine Pen and grows for a highlighter or dashed pen.
- */
-export const PenContextBar: React.FC = () => {
+export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const [view, setView] = React.useState<'ink' | 'types' | 'settings'>('ink');
+  const typeButton = React.useRef<HTMLButtonElement>(null);
+  const options = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => { if (options.current) options.current.scrollTop = 0; }, [view]);
   const toolSettings = useWhiteboardStore((s) => s.toolSettings);
   const setPenSize = useWhiteboardStore((s) => s.setPenSize);
   const setPenOpacity = useWhiteboardStore((s) => s.setPenOpacity);
@@ -47,22 +47,27 @@ export const PenContextBar: React.FC = () => {
     addRecentColor(next);
   };
 
+  const settings = view === 'settings' || (!inks && view !== 'types');
   return (
-    <div className="pen-context-bar flex flex-col gap-2 rounded-3xl border border-slate-700/60 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl">
-      <div className="flex items-center gap-2">
-        <span className="text-lg leading-none">{preset.icon}</span>
-        <span className="text-xs font-bold text-white">{preset.name}</span>
-        {inks && (
-          <span className="ml-auto text-xs font-medium text-slate-400">
-            {size}px{preset.renderMode !== 'glow' && ` · ${Math.round(opacity * 100)}%`}
-          </span>
-        )}
+    <>
+      <div className="cp-head">
+        <button type="button" className="cp-name" ref={typeButton} aria-expanded={view === 'types'}
+          aria-label={`Choose pen, ${preset.name}`} onClick={() => setView(view === 'types' ? 'ink' : 'types')}>
+          <span aria-hidden="true">{preset.icon}</span>{preset.name}<ChevronDown size={16} />
+        </button>
+        {inks && <button type="button" className="cp-toggle" onClick={() => setView(settings ? 'ink' : 'settings')}>
+          {settings ? <><Palette size={17} />Ink</> : <><SlidersHorizontal size={17} />Settings</>}
+        </button>}
+        <button type="button" className="context-toolbar-close" aria-label="Close tool options" onClick={onClose}><X size={20} /></button>
       </div>
-
-      {inks && <>
+      <div className="cp-body" ref={options}>
+      {view === 'types' ? <PenFamilyPicker onChoose={() => {
+        setView('ink');
+        typeButton.current?.focus({ preventScroll: true });
+      }} /> : !settings ? <>
       {/* Colour */}
-      <div className="pen-swatch-row flex flex-wrap items-center gap-2 p-1">
-        {Array.from(new Set(swatches)).map((swatch) => (
+      <div className="cp-colours" role="group" aria-label="Ink colours">
+        {Array.from(new Set(swatches.map(c => c.toLowerCase()))).map((swatch) => (
           <button
             key={swatch}
             type="button"
@@ -83,8 +88,8 @@ export const PenContextBar: React.FC = () => {
           title="Custom colour"
           aria-label="Custom colour"
         >
-          +
-          <input
+          <span style={{ color, backgroundColor: isDarkColour(color) ? 'white' : '#323754' }}>+</span>
+          <input aria-label="Custom colour"
             type="color"
             value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#000000'}
             onChange={(e) => applyColor(e.target.value)}
@@ -93,7 +98,24 @@ export const PenContextBar: React.FC = () => {
         </label>
       </div>
 
-      {/* Size */}
+      <div className="cp-width">
+        <span aria-hidden="true" className="cp-preview">
+          <i style={{background:color, opacity, height:Math.min(size, 32)}} />
+        </span>
+      <input
+        type="range"
+        min={1}
+        max={50}
+        step={0.5}
+        value={size}
+        onChange={(e) => setPenSize(parseFloat(e.target.value))}
+        className="w-full accent-indigo-500"
+        aria-label="Pen size"
+      />
+        <output aria-label="Stroke width">{size}px</output>
+      </div>
+      </> : <div className="cp-settings">
+      {inks && (
       <div className="flex items-center gap-2">
         <span className="w-12 shrink-0 text-xs font-semibold text-slate-400">Size</span>
         <div className="pen-size-presets flex min-w-0 flex-1 flex-wrap gap-1.5">
@@ -110,20 +132,9 @@ export const PenContextBar: React.FC = () => {
           ))}
         </div>
       </div>
-      <input
-        type="range"
-        min={1}
-        max={50}
-        step={0.5}
-        value={size}
-        onChange={(e) => setPenSize(parseFloat(e.target.value))}
-        className="w-full accent-indigo-500"
-        aria-label="Pen size"
-      />
-      </>}
-
+      )}
       {/* Opacity — only where it is meaningful */}
-      {preset.renderMode !== 'glow' && (
+      {inks && preset.renderMode !== 'glow' && (
         <div className="flex items-center gap-2">
           <span className="w-12 shrink-0 text-xs font-semibold text-slate-400">Opacity</span>
           <input
@@ -136,14 +147,15 @@ export const PenContextBar: React.FC = () => {
             className="w-full accent-indigo-500"
             aria-label="Pen opacity"
           />
+          <output>{Math.round(opacity * 100)}%</output>
         </div>
       )}
 
-      {preset.supportsSnapping && (
+      {inks && preset.supportsSnapping && (
         <label className="flex min-h-[40px] cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-slate-300">
           <input type="checkbox" className="h-5 w-5 accent-primary-600" checked={toolSettings.holdForShape !== false}
             onChange={(e) => { saveHoldForShape(e.target.checked); updateToolSettings({ holdForShape: e.target.checked }); }} />
-          Neat shapes: draw a line, circle or box, then hold still
+          Hold to straighten lines and shapes
         </label>
       )}
 
@@ -218,6 +230,8 @@ export const PenContextBar: React.FC = () => {
           )}
         </div>
       )}
-    </div>
+      </div>}
+      </div>
+    </>
   );
 };

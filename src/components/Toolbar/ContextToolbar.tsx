@@ -5,7 +5,7 @@ import { InsertMediaPanel, type InsertChoice } from './InsertMediaPanel';
 import { StrokeWidthPicker } from './StrokeWidthPicker';
 import { ShapePicker } from './ShapePicker';
 import { TextPicker } from './TextPicker';
-import { PenFamilyPicker } from './PenFamilyPicker';
+import './compact-pens.css';
 import { PenContextBar } from './PenContextBar';
 import { useWhiteboardStore } from '../../store';
 import { drawingColour } from '../../store/slices/toolSlice';
@@ -26,6 +26,11 @@ export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, o
   const { toolSettings, updateToolSettings, setTool, setPenColor } = useWhiteboardStore();
 
   if (activePopover === 'none') return null;
+  if (activePopover === 'pens') return (
+    <div className="context-toolbar-popover compact-pens fixed z-40 pointer-events-auto" role="group" aria-label="Pens">
+      <PenContextBar onClose={onClose} />
+    </div>
+  );
 
   return (
     <div 
@@ -86,13 +91,6 @@ export const ContextToolbar: React.FC<ContextToolbarProps> = ({ activePopover, o
           onChangeTextAlign={(textAlign) => updateToolSettings({ textAlign })}
           onChangeTextColor={(textColor) => updateToolSettings({ textColor, color: textColor })}
         />
-      )}
-
-      {activePopover === 'pens' && (
-        <div className="pen-tools-layout">
-          <PenFamilyPicker />
-          <PenContextBar />
-        </div>
       )}
 
       {activePopover === 'eraser' && (

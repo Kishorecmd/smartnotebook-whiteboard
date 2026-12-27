@@ -1,0 +1,53 @@
+/* Keep the drawing area available. Only the active pane can scroll. */
+.wb-workspace .wb-ui .context-toolbar-popover.compact-pens {
+  display:flex;flex-direction:column;
+  left:max(8px,env(safe-area-inset-left))!important;
+  right:max(8px,env(safe-area-inset-right))!important;
+  transform:none!important;margin-inline:auto;
+  width:auto;max-width:410px;max-height:calc(100dvh / var(--ui-scale,1) - 125px);
+  overflow:hidden;padding:8px;border-radius:20px;touch-action:auto;
+}
+.cp-head,.cp-head button,.cp-width {display:flex;align-items:center;gap:8px}
+.cp-head {flex:none;gap:6px}
+.cp-head button,.cp-types button {min-height:42px;justify-content:center;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer}
+.cp-head .cp-name {flex:1;justify-content:flex-start;padding:0 10px;gap:6px;background:#eeebff;color:#362a93;white-space:nowrap}
+.cp-name span {font-size:19px;line-height:1}
+.cp-name svg {margin-left:auto}
+.cp-name[aria-expanded=true] svg {transform:rotate(180deg)}
+.cp-head .cp-toggle {padding:0 10px;color:#463aa4;background:white;border:1px solid #dadbf4;gap:6px}
+.cp-head button:hover,.cp-types button:hover {background:#e2ddff}
+.cp-body {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin-top:6px}
+.cp-colours {display:flex;align-items:center;gap:5px;padding:5px 6px;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+.cp-colours .pen-colour-swatch {width:clamp(35px,10vw,40px);height:clamp(35px,10vw,40px);flex:none;cursor:pointer;margin-inline:auto}
+.cp-colours .pen-colour-swatch[aria-pressed=true] {outline-width:2px;outline-offset:2px}
+.cp-colours label {position:sticky;right:0;background:#fff;box-shadow:0 0 0 4px #fbfbff}
+.cp-colours label span {display:grid;place-items:center;width:100%;height:100%;border-radius:50%;font-size:22px}
+.cp-colours label:focus-within {outline:2px solid #5041cc}
+.cp-width {padding:0 5px;gap:12px;min-height:40px}
+.cp-body input[type=range] {min-width:0;height:38px;flex:1;touch-action:none;cursor:pointer}
+.cp-body output {font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:46px;text-align:center}
+.cp-preview {display:grid;place-items:center;background:#fff;border:1px solid #dedff1;border-radius:10px;width:55px;height:38px}
+.cp-preview i {display:block;width:41px;border-radius:20px;box-shadow:0 0 0 .5px #25275030}
+.cp-types {display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px;padding:4px}
+.cp-types button {display:flex;flex-direction:column;align-items:center;background:#eeeffc;color:#283460;gap:3px;font-size:12px;padding:5px 2px;min-height:56px}
+.cp-types span {font-size:20px;line-height:1.1}
+.cp-types button[aria-pressed=true] {background:#5140ce;color:white}
+.cp-settings {display:grid;gap:6px;padding:5px 3px}
+.cp-settings .pen-size-presets button {flex:1;min-width:38px}
+.cp-settings .pen-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
+.cp-settings .pen-choices.grid-cols-5 {grid-template-columns:repeat(5,minmax(0,1fr))}
+.cp-settings .pen-choices button {min-width:0;padding:0 2px;font-size:12px}
+.cp-settings .grid-cols-3 button {font-size:12px;min-height:40px}
+@media(max-width:370px){
+ .cp-head .cp-name,.cp-head .cp-toggle {font-size:12px;padding-inline:6px;gap:4px}
+ .cp-toggle svg {display:none}
+ .cp-colours {gap:4px}
+ .cp-types {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:510px){
+ .wb-workspace .wb-ui .context-toolbar-popover.compact-pens {max-width:480px;padding:5px 8px;max-height:calc(100dvh / var(--ui-scale,1) - 112px)}
+ .cp-body {margin-top:2px}
+ .cp-head button {min-height:38px}
+ .cp-types button {min-height:48px;font-size:11px}
+ .cp-colours .pen-colour-swatch {width:35px;height:35px}
+}
