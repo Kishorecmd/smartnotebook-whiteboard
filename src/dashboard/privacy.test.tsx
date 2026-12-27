@@ -6,6 +6,9 @@ import { HomeScreen } from '../home/HomeScreen';
 import { previewData } from './preview';
 import type { ClassroomData } from './data';
 
+// A school morning in India. With the real clock, the sample lessons are over by about 10 pm and the tests fail.
+vi.useFakeTimers({ now: new Date('2026-07-15T10:00:00+05:30'), toFake: ['Date'] });
+
 const noop = () => {};
 const teacher = { role: 'teacher' as const, name: 'Sample teacher', classes: [] };
 // A complete ClassroomData with inert actions; tests override only what they exercise.
