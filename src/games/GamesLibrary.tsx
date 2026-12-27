@@ -1,5 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { X, Lightbulb, Volume2, VolumeX, RotateCcw, Play, Eye, PartyPopper } from 'lucide-react';
+import mitu from '../home/mitu.webp';
+import { GameSample } from './GameSample';
+import { LayoutGrid, BookOpen, Calculator, Puzzle, Palette, X, Lightbulb, Volume2, VolumeX, RotateCcw, Play, Eye, PartyPopper } from 'lucide-react';
 import { BOARD_ACTIVITIES, CATEGORIES, GAMES, gameById, type GameCategory, type GameId } from './catalog';
 import { BuildAWord, CountAndChoose, LetterSounds, MemoryMatch, NumberOrder, ShapeMatch, TraceIt, type GameProps } from './games';
 import { Colouring, PicturePuzzle } from './creative';
@@ -8,6 +10,7 @@ import { randomSeed } from './random';
 import { playFinish, setSoundOn, soundOn } from './feedback';
 import './games.css';
 
+const icons = { all: LayoutGrid, phonics: BookOpen, maths: Calculator, memory: Puzzle, creative: Palette };
 const COMPONENTS: Record<Exclude<GameId, 'drawing'>, ComponentType<GameProps>> = { letters: LetterSounds, words: BuildAWord, count: CountAndChoose, order: NumberOrder, shapes: ShapeMatch, memory: MemoryMatch, puzzle: PicturePuzzle, trace: TraceIt, colouring: Colouring };
 const LEVELS: [Level, string][] = [['kg', 'KG (LKG and UKG)'], ['g1', 'Grade 1 and 2']];
 
@@ -19,25 +22,29 @@ export function GamesLibrary({ defaultLevel, close, onPlay, onDraw }: LibraryPro
   const [level, setLevel] = useState<Level>(defaultLevel);
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [close]);
   const games = GAMES.filter(g => category === 'all' || g.category === category);
-  return <div className="gm-overlay" role="dialog" aria-modal="true" aria-label="Learning games">
+  return <div className="gm-overlay gm-library" role="dialog" aria-modal="true" aria-label="Learning games">
     <header className="gm-library-header">
-      <div><h2>Learning games</h2><p>No sign-in or internet needed. Nothing about the children is saved.</p></div>
+      <img src={mitu} alt="" /><div><h2>Learning games</h2><p>No sign-in or internet needed. Nothing about the children is saved.</p></div>
       <label>Level<select value={level} onChange={e => setLevel(e.target.value as Level)}>{LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <button className="gm-icon" aria-label="Close learning games" onClick={close}><X size={26} /></button>
     </header>
     <nav className="gm-filters" aria-label="Game categories">
-      {[{ id: 'all' as const, title: 'All games' }, ...CATEGORIES].map(c => <button key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.title}</button>)}
+      {[{ id: 'all' as const, title: 'All games' }, ...CATEGORIES].map(c => {
+        const Icon = icons[c.id];
+        return <button key={c.id} className={'gm-cat-' + c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
+          <Icon size={20} aria-hidden="true" />{c.title}
+        </button>;
+      })}
     </nav>
-    <ul className="gm-grid">
+    <ul key={category} className="gm-grid">
       {games.map(g => <li key={g.id} className={`gm-tile-card gm-cat-${g.category}`}>
-        <span className="gm-tile-emoji" aria-hidden="true">{g.emoji}</span>
-        <h3>{g.title}</h3>
+        <GameSample id={g.id} />
+        <h3 title={g.skill}>{g.title}</h3>
         <p>{g.description}</p>
-        <small>{CATEGORIES.find(c => c.id === g.category)!.title} · {g.skill}</small>
         <div className="gm-tile-actions">
           {BOARD_ACTIVITIES.includes(g.id)
             ? <button className="gm-small gm-primary" onClick={onDraw}><Play size={18} />Open drawing board</button>
-            : <><button className="gm-small" onClick={() => onPlay(g.id, level, false)}><Eye size={18} />Preview</button>
+            : <><button className="gm-small" aria-label={`Preview ${g.title}`} title="Preview" onClick={() => onPlay(g.id, level, false)}><Eye size={18} /><span>Preview</span></button>
               <button className="gm-small gm-primary" onClick={() => onPlay(g.id, level, true)}><Play size={18} />Play with class</button></>}
         </div>
       </li>)}
