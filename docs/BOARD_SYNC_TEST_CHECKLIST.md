@@ -2,8 +2,8 @@
 
 Tick each box, or write what happened instead.
 
-- **Part 1** checks the new whiteboard, the admissions presentation, older TVs and PDF slides. It needs **no sign-in**, so do it before the release, over the school Wi-Fi (step 0 of BOARD_SYNC_RELEASE.md says how).
-- **Part 2** checks My boards. It can only be done after the release. Allow about an hour.
+- **Part 1** checks the whiteboard that is **live now** at `https://whiteboard.jaihind.school/`. Only section E needs a sign-in.
+- **Part 2** checks My boards. That feature is **not live yet**, so it can only be done after steps 1, 2 and 4 of BOARD_SYNC_RELEASE.md. Allow about an hour.
 
 | | Device and browser | Tester | Date |
 |---|---|---|---|
@@ -12,9 +12,11 @@ Tick each box, or write what happened instead.
 | Newest TV | | | |
 | Oldest TV | | | |
 
-# Part 1: new whiteboard, no sign-in
+# Part 1: the live whiteboard
 
-**Result, 27 December 2026: passed.** The school tried it over the Wi-Fi, before the release, and reported that everything worked (version 72da34e). The device models, browser versions and single steps were not written down, so the boxes below are left open. Fill in the table above if you can: the oldest TV's model matters most.
+**Result for sections A to D, 27 December 2026: passed.** The school tried them over the Wi-Fi, before the release, and reported that everything worked (version 72da34e). The device models, browser versions and single steps were not written down, so the boxes below are left open. Fill in the table above if you can: the oldest TV's model matters most.
+
+**Sections E and F are newer** (versions 493fe4c and 319f099, live on 27 December 2026). They have not been reported on a real TV yet.
 
 You need a PDF of three or more pages, with upright and wide pages if you can. Use one with no student names.
 
@@ -61,14 +63,32 @@ If the page is blank, photograph it and write down the model and browser version
 - [ ] On the Visit chapter, the visit, admissions, email and phone links are right, and scanning the QR code with a phone opens the school website.
 - [ ] Tap the Jaihind name at the top. It goes back to Smartnotebook.
 
+## E. Home page (sign in as a class teacher, on a school day)
+
+- [x] The teacher photos and student names show (reported by the school, 27 December 2026).
+- [ ] The class teacher is in the welcome banner. Each subject teacher is on the current lesson and next period cards. A teacher with no photo in the ERP shows the first letter of their name.
+- [ ] After attendance is marked, the numbers and the absent names match the ERP. Late, leave and half day are marked.
+- [ ] Tap **Student mode**. The attendance card and all student names in it are gone.
+- [ ] **Word of the day** shows a picture. The speaker button says the word, the speech bubble says its meaning, and **Dictionary** opens the same word in the LMS.
+- [ ] **Today's weather** matches the sky outside. Tap it, try the practice pictures, and tap **Close**.
+- [ ] Everything on the home page can be read and reached on the TV, tablet and phone.
+
+## F. Daily learning page (start with the oldest TV)
+
+- [ ] On an empty board, open the menu (three lines) > **Lesson templates** > **Jaihind EduPlay** > **Use template**. It has 6 pages and opens on **Daily learning**.
+- [ ] Day, time, week, month and year move. On an older TV they may stand still: write down the model: ____________________
+- [ ] Write the date and draw the weather. The pen keeps up with the hand while the pictures move.
+- [ ] Tap **Present** and turn all 6 pages.
+
 # Part 2: My boards
 
 ## Before you start
 
-**These tests need the new version on the live sites.** Sign-in works only on whiteboard.jaihind.school, so it cannot be tried on real devices earlier. Choose a time with no lessons: once `MY_BOARDS_ENABLED=1` is set, every teacher can see the feature.
+**These tests need My boards on all three live sites.** Sign-in works only on whiteboard.jaihind.school, so it cannot be tried on real devices earlier. Choose a time with no lessons: once `MY_BOARDS_ENABLED=1` is set, every teacher can see the feature.
 
 - [x] Part 1 has passed (27 December 2026).
-- [ ] ERP, then LMS, then whiteboard are released, and `MY_BOARDS_ENABLED=1` is set on the whiteboard server.
+- [x] The whiteboard is released, with My boards off (27 December 2026).
+- [ ] ERP, then LMS are released, and `MY_BOARDS_ENABLED=1` is set on the whiteboard server.
 - [ ] `https://whiteboard.jaihind.school/api/health` shows `"myBoards":true`.
 
 You need:
