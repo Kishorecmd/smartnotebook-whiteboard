@@ -1,5 +1,10 @@
 import type { Point, ShapeType } from '../types';
 
+/** How long to hold still at the end of a stroke before it is read as a shape. */
+export const HOLD_MS = 700;
+/** How far, in screen pixels, a hand may tremble and still count as holding still. */
+export const HOLD_SLOP = 7;
+
 export interface RecognisedShape {
   shapeType: Extract<ShapeType, 'line' | 'circle' | 'ellipse' | 'rectangle' | 'triangle' | 'diamond'>;
   start: Point;

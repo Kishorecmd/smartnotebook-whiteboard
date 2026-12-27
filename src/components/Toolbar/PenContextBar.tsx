@@ -108,7 +108,7 @@ export const PenContextBar: React.FC<{ onClose: () => void }> = ({ onClose }) =>
         setView('ink');
         typeButton.current?.focus({ preventScroll: true });
       }} /> : !settings ? <>
-      {auto && <small>Circle to spotlight · Draw a box to zoom</small>}
+      {auto && <small>Circle for spotlight, box for zoom: draw it, then hold still</small>}
       {/* Colour */}
       <div className="cp-colours" role="group" aria-label="Ink colours">
         {Array.from(new Set(swatches.map(c => c.toLowerCase()))).map((swatch) => (

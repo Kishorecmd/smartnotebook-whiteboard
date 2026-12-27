@@ -3,7 +3,7 @@ import { ITool } from './ITool';
 import { FreehandStroke, Point } from '../../types';
 import { createStrokeObject, createShapeObject } from '../../models';
 import { PenRegistry, PenPreset, patternForSize, readPointerPressure } from '../../drawing/pens';
-import { neatOutline, recogniseShape, type RecognisedShape } from '../shapeRecognition';
+import { HOLD_MS, HOLD_SLOP, neatOutline, recogniseShape, type RecognisedShape } from '../shapeRecognition';
 import { MagicPenTool } from './MagicPenTool';
 import type { SnappedPoint } from '../RulerSnapper';
 import type { WhiteboardEngine } from '../WhiteboardEngine';
@@ -31,9 +31,6 @@ interface ActiveStroke {
   snapped?: boolean;
 }
 
-const HOLD_MS = 700;
-/** How far, in screen pixels, a hand may tremble and still count as holding still. */
-const HOLD_SLOP = 7;
 const MIN_SHAPE_SIZE = 60;
 /** Gap between the points of a neat shape, in screen pixels. */
 const NEAT_STEP = 6;

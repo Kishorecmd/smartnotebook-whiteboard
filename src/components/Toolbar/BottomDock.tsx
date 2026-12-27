@@ -17,7 +17,7 @@ export const BottomDock: React.FC = () => {
   if (childFriendlyMode || isPresenterMode) return null;
   const focus = toolSettings.magicPenMode === 'spotlight' || toolSettings.magicPenMode === 'magnifier';
   const hint = magic && focus ? 'Drag to move it. Choose another pen or tool to close it.'
-    : magic && toolSettings.magicPenMode === 'auto' ? 'Circle to spotlight. Box to zoom. Tap the lens to close.'
+    : magic && toolSettings.magicPenMode === 'auto' ? 'Draw a circle or box, then hold still. Tap inside to close.'
     : magic ? (toolSettings.magicPenDuration > 0 ? 'This ink fades by itself.' : 'This ink stays on the page.')
     : toolSettings.tool === 'select' ? 'Tap an object, or drag around several.'
     : toolSettings.tool === 'pan' ? 'Drag to move around your page.'

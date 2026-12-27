@@ -597,6 +597,13 @@ export class WhiteboardEngine {
     return null;
   }
 
+  /** Closes the Magic Pen's spotlight or magnifier. The separate Spotlight tool stays until another tool is chosen. */
+  public closeMagicFocus(): void {
+    if (this.activeToolType === 'spotlight') return;
+    if (this.spotlightPosition) this.setSpotlight(null);
+    if (this.magnifierPosition) this.setMagnifier(null);
+  }
+
   public getMagnifierRadius(): number {
     return this.magnifierRadius;
   }
