@@ -114,6 +114,57 @@ export function columnSteps(a: number, b: number, op: '+' | '-'): ColumnStep[] {
   return steps;
 }
 
+export interface TimesStep {
+  say: string;
+  /** Each row of working, ones first. */
+  rows: number[][];
+  carry: { place: number; n: number } | null;
+  total: boolean;
+}
+export function longMultiply(a: number, b: number): TimesStep[] {
+  const top = digitsOf(a), low = digitsOf(b), rows: number[][] = [], steps: TimesStep[] = [];
+  const push = (say: string, carry: TimesStep['carry'] = null, total = false) => steps.push({ say, carry, total, rows: rows.map((row) => [...row]) });
+  low.forEach((by, r) => {
+    rows.push(Array(r).fill(0));
+    if (r) push(`Now multiply by the ${by} ${PLACES[r].toLowerCase()}. Write ${r === 1 ? '0 in the ones' : 'the zeros'} first.`);
+    let carry = 0;
+    top.forEach((digit, i) => {
+      const plain = digit * by, value = plain + carry, last = i === top.length - 1, sum = `${digit} × ${by} = ${plain}${carry ? `, and ${carry} more is ${value}` : ''}.`;
+      if (last || value < 10) { rows[r].push(...(last ? digitsOf(value) : [value])); carry = 0; push(`${sum} Write ${value}.`); }
+      else { rows[r].push(value % 10); carry = Math.floor(value / 10); push(`${sum} Write ${value % 10} and carry ${carry}.`, { place: i + 1, n: carry }); }
+    });
+  });
+  if (rows.length > 1) push(`Add the rows: ${rows.map((row) => indian(valueOf(row))).join(' + ')} = ${indian(a * b)}.`, null, true);
+  return steps;
+}
+
+export interface DivideStep {
+  say: string;
+  /** Digits written on top, one place for each digit of the number being shared. */
+  top: (number | null)[];
+  /** Numbers written underneath. `col` is the digit each one ends below. */
+  lines: { n: number; col: number; take: boolean }[];
+}
+export function longDivide(n: number, by: number): DivideStep[] {
+  const digits = String(n).split('').map(Number), top: (number | null)[] = digits.map(() => null), lines: DivideStep['lines'] = [], steps: DivideStep[] = [];
+  const push = (say: string) => steps.push({ say, top: [...top], lines: [...lines] });
+  let left = 0, begun = false, small = '';
+  digits.forEach((digit, i) => {
+    const now = left * 10 + digit, last = i === digits.length - 1;
+    if (!begun && now < by && !last) { small = `${by} is bigger than ${now}, so take the next digit too. `; left = now; return; }
+    const times = Math.floor(now / by);
+    begun = true; top[i] = times;
+    push(`${small}How many ${by}s are in ${now}? ${times}. Write ${times} on top.`);
+    small = ''; left = now - times * by;
+    lines.push({ n: times * by, col: i, take: true }, last ? { n: left, col: i, take: false } : { n: left * 10 + digits[i + 1], col: i + 1, take: false });
+    push(`${times} × ${by} = ${times * by}. ${now} − ${times * by} = ${left}. ${last ? left ? `${left} left over.` : 'Nothing is left over.' : `Bring down the ${digits[i + 1]} to make ${left * 10 + digits[i + 1]}.`}`);
+  });
+  return steps;
+}
+
+/** To the nearest 10, 100 or 1000. Exactly halfway goes up. */
+export const roundTo = (n: number, to: number): number => Math.floor(n / to + 0.5) * to;
+
 /** The working for a sum typed on the calculator, one line at a time. */
 export function working(a: number, op: string, b: number): string[] {
   const whole = [a, b].every((n) => Number.isInteger(n) && n >= 0 && n < 100_000), show = (n: number) => indian(Number(n.toPrecision(12)));

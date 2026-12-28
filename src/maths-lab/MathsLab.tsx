@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FC, type PointerEvent } from 'react';
-import { BarChart3, Blocks, Calculator, Check, ChevronsDown, ChevronsUp, Delete, Eye, EyeOff, GripHorizontal, Hash, IndianRupee, Lightbulb, Maximize2, Minimize2, MoreHorizontal, PenLine, PieChart, RefreshCw, RotateCcw, Ruler, Shapes, StepForward, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { BarChart3, Blocks, Calculator, Check, ChevronsDown, ChevronsUp, Delete, Eye, EyeOff, GripHorizontal, Hash, IndianRupee, Lightbulb, Maximize2, Minimize2, ChevronLeft, ChevronRight, MoreHorizontal, PenLine, PieChart, RefreshCw, RotateCcw, Ruler, Shapes, StepForward, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { MAPPING_KEY } from '../dashboard/data';
 import { playFinish, playRight, playTryAgain, say, setSoundOn, soundOn } from '../games/feedback';
 import { randomSeed, seeded } from '../games/random';
@@ -30,6 +30,27 @@ const scale = () => Number(getComputedStyle(document.documentElement).getPropert
 const spoken = (text: string) => text.replace(/−/g, ' minus ').replace(/×/g, ' times ').replace(/÷/g, ' divided by ').replace(/=\s*\?/g, 'equals what').replace(/\?(?=\s*[=/+])/g, 'what').replace(/₹(\d+)/g, '$1 rupees').replace(/°C/g, ' degrees').replace(/°/g, ' degrees').replace(/(\d+)\/(\d+)/g, '$1 over $2');
 
 type Quiz = { set: { tool: Tool; q: Question }[]; at: number; results: boolean[]; teams: 1 | 2 };
+
+/** The topics of one group. Arrows appear when there are more than fit. */
+const Topics: FC<{ list: Tool[]; tool: Tool; pick: (one: Tool) => void }> = ({ list, tool, pick }) => {
+  const row = useRef<HTMLDivElement>(null), [more, setMore] = useState({ left: false, right: false, any: false });
+  const look = () => { const el = row.current; if (el) setMore({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4, any: el.scrollWidth > el.parentElement!.clientWidth + 1 }); };
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    // Both arrows keep their place once needed, so the row only changes size when the window or the arrows do.
+    const watch = new ResizeObserver(() => { const on = el.querySelector<HTMLElement>('[aria-pressed=true]'); if (on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2; look(); });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [tool]);
+  const slide = (way: number) => { const el = row.current; if (el) el.scrollLeft += way * el.clientWidth * 0.7; };
+  const arrow = (way: 1 | -1, on: boolean) => more.any && <button type="button" className="ml-arrow" style={{ visibility: on ? undefined : 'hidden' }} aria-label={way < 0 ? 'Earlier topics' : 'More topics'} onClick={() => slide(way)}>{way < 0 ? <ChevronLeft size={22} /> : <ChevronRight size={22} />}</button>;
+  return <div className="ml-topics">
+    {arrow(-1, more.left)}
+    <div className="ml-chips" role="group" aria-label="Activities" ref={row} onScroll={look}>{list.map((one) => <button key={one.id} type="button" aria-pressed={one === tool} onClick={() => pick(one)}>{one.name}</button>)}</div>
+    {arrow(1, more.right)}
+  </div>;
+};
 
 export const MathsLab: FC = () => {
   const { toggleOverlayTool, setTool: setPen } = useWhiteboardStore.getState();
@@ -125,7 +146,7 @@ export const MathsLab: FC = () => {
         <div><button type="button" onClick={() => startQuiz(quiz.teams)}><RefreshCw size={20} />Play again</button><button type="button" onClick={() => pick(tool)}>Finish</button></div>
       </div> : <>
         {quiz ? <div className="ml-chips"><b>Question {quiz.at + 1} of {quiz.set.length}</b>{quiz.teams === 2 && <><span data-turn={team === 0}>Team A: {score(0)}</span><span data-turn={team === 1}>Team B: {score(1)}</span></>}<button type="button" onClick={() => pick(tool)}>Stop</button></div>
-          : <div className="ml-chips" role="group" aria-label="Activities">{toolsFor(grade, tool.category).map((one) => <button key={one.id} type="button" aria-pressed={one === tool} onClick={() => pick(one)}>{one.name}</button>)}</div>}
+          : <Topics key={`${grade}-${tool.category}`} list={toolsFor(grade, tool.category)} tool={tool} pick={pick} />}
         <div className="ml-stage">
           <div className="ml-ask">
             {little && <span className="ml-mitu" aria-hidden="true" style={{ backgroundImage: `url(${mitu})`, backgroundPosition: `${mark === 'right' ? 100 : hint || step ? 50 : 0}% center` }} />}

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../games/random';
-import { areaAndPerimeter, cashFor, clockText, columnSteps, cubeNet, expanded, GRADES, gradeFromName, indian, inWords, right, simplest, SOLIDS, timeInWords, triangleFacts, triangleWith, valueOf, working, type Grade } from './logic';
+import { areaAndPerimeter, cashFor, clockText, columnSteps, cubeNet, expanded, GRADES, gradeFromName, indian, inWords, longDivide, longMultiply, right, roundTo, simplest, SOLIDS, timeInWords, triangleFacts, triangleWith, valueOf, working, type Grade } from './logic';
 import { quizFor, TOOLS, toolsFor } from './tools';
 
 describe('maths rules', () => {
@@ -55,6 +55,34 @@ describe('maths rules', () => {
     expect(working(58, '+', 27).at(-1)).toBe('58 + 27 = 85'); expect(working(34, '×', 6)).toEqual(['34 = 30 + 4', '30 × 6 = 180', '4 × 6 = 24', 'Add them: 204']); expect(working(23, '×', 45).at(-1)).toBe('Add them: 1,035');
     expect(working(98, '÷', 4)).toEqual(['9 ÷ 4: 2 times, 1 left', '18 ÷ 4: 4 times, 2 left', '98 ÷ 4 = 24 with 2 left over']); expect(working(3, '÷', 0)).toEqual([]); expect(working(0.5, '+', 1)).toEqual([]);
   });
+});
+
+describe('written methods', () => {
+  it('multiplies row by row to the right total', () => {
+    const rng = seeded(3);
+    for (let i = 0; i < 400; i++) {
+      const a = 12 + Math.floor(rng() * 980), b = 2 + Math.floor(rng() * 97), steps = longMultiply(a, b), last = steps[steps.length - 1];
+      expect(last.rows.reduce((sum, row) => sum + valueOf(row), 0)).toBe(a * b); expect(last.total).toBe(b > 9);
+    }
+    expect(longMultiply(47, 6).map((one) => one.say)).toEqual(['7 × 6 = 42. Write 2 and carry 4.', '4 × 6 = 24, and 4 more is 28. Write 28.']);
+  });
+  it('divides to the right answer and remainder, with every line in its place', () => {
+    const rng = seeded(8);
+    for (let i = 0; i < 400; i++) {
+      const n = 10 + Math.floor(rng() * 9900), by = 2 + Math.floor(rng() * 24), last = longDivide(n, by).slice(-1)[0];
+      expect(Number(last.top.map((digit) => digit ?? '').join(''))).toBe(Math.floor(n / by)); expect(last.lines[last.lines.length - 1].n).toBe(n % by);
+      expect(last.lines.every((line) => String(line.n).length <= line.col + 1)).toBe(true);
+    }
+    expect(longDivide(306, 3).slice(-1)[0].top).toEqual([1, 0, 2]);
+  });
+  it('rounds halves up', () => { expect([14, 15, 16, 99].map((n) => roundTo(n, 10))).toEqual([10, 20, 20, 100]); expect(roundTo(2500, 1000)).toBe(3000); });
+});
+
+it('never puts part of a thing in a story or an ordering card', () => {
+  for (const id of ['stories', 'order', 'rounding', 'longtimes', 'longdivide', 'tables']) {
+    const tool = TOOLS.find((one) => one.id === id)!, rng = seeded(21);
+    for (let grade = tool.grades[0]; grade <= tool.grades[1]; grade++) for (let i = 0; i < 300; i++) { const q = tool.make(grade as Grade, rng); expect(`${q.ask} ${q.answer} ${q.steps.join(' ')}`).not.toMatch(/\d\.\d/); }
+  }
 });
 
 describe('activities', () => {
