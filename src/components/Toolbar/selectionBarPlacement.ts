@@ -34,3 +34,29 @@ export function visiblePart(selection: Box, area: Box): Box {
   const bottom = Math.min(Math.max(selection.bottom, area.top), area.bottom);
   return { left, right: Math.max(left, right), top, bottom: Math.max(top, bottom) };
 }
+
+/** Keep the bar steady. Try the space beyond the bar, then the sides of the selection. */
+export function placeMoreMenu(selection: Box, bar: Box, menu: Size, area: Box) {
+  const clampX = (x: number) => Math.max(area.left + EDGE, Math.min(x, area.right - menu.width - EDGE));
+  const clampY = (y: number) => Math.max(area.top + EDGE, Math.min(y, area.bottom - menu.height - EDGE));
+  const left = clampX(bar.right - menu.width);
+  const above = bar.top - menu.height - EDGE;
+  const below = bar.bottom + EDGE;
+  const top = clampY((bar.top + bar.bottom - menu.height) / 2);
+  const rightSide = Math.max(selection.right, bar.right) + EDGE;
+  const leftSide = Math.min(selection.left, bar.left) - menu.width - EDGE;
+  const choices = [
+    {left, top:above}, {left, top:below},
+    {left:rightSide, top}, {left:leftSide, top},
+    {left, top:selection.bottom + EDGE}, {left, top:selection.top - menu.height - EDGE},
+    {left:selection.right + EDGE, top:clampY(below)}, {left:selection.left - menu.width - EDGE, top:clampY(below)},
+    {left:selection.right + EDGE, top:clampY(above)}, {left:selection.left - menu.width - EDGE, top:clampY(above)},
+  ];
+  const overlaps = (x: number, y: number, box: Box) =>
+    x < box.right && x + menu.width > box.left && y < box.bottom && y + menu.height > box.top;
+  for (const point of choices) {
+    const x = clampX(point.left), y = clampY(point.top);
+    if (!overlaps(x,y,selection) && !overlaps(x,y,bar)) return {left:x, top:y};
+  }
+  return {left, top:clampY(bar.top - area.top > area.bottom - bar.bottom ? above : below)};
+}

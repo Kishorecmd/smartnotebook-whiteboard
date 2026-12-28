@@ -42,7 +42,8 @@ import { WhiteboardEngine } from '../../engine/WhiteboardEngine';
 import { StrokeStyle, TextObject, TextAlign, TeachingToolObject, YouTubeVideoObject, WebAppObject, VideoObject, CompassObject, PdfObject } from '../../types';
 import { CompassToolbar, CompassSettings } from '../../teaching-tools/compass/CompassToolbar';
 import { getCombinedBoundingBox } from '../../utils/math.utils';
-import { placeSelectionBar, visiblePart } from './selectionBarPlacement';
+import './compact-selection.css';
+import { placeMoreMenu, placeSelectionBar, visiblePart } from './selectionBarPlacement';
 
 const COLOR_SWATCHES = [
   '#0f172a',
@@ -97,6 +98,7 @@ export const SelectionActionBar: React.FC = () => {
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   // Colour, Style, Order and More pop out from the bar: above it, or below when there is no room above.
   const panelRef = useRef<HTMLDivElement>(null);
+  const [morePosition, setMorePosition] = useState({left:0,top:0});
   const [panel, setPanel] = useState<{ side: 'above' | 'below'; left: number }>({ side: 'above', left: 0 });
   useLayoutEffect(() => {
     const element = barRef.current;
@@ -126,7 +128,12 @@ export const SelectionActionBar: React.FC = () => {
       const next = placeSelectionBar(visiblePart(screen, area), { width: size.width, height: size.height }, area);
       setPlace((previous) => (previous && previous.left === next.left && previous.top === next.top ? previous : { left: next.left, top: next.top }));
       const panelBox = panelRef.current?.getBoundingClientRect();
-      if (panelBox) {
+      if (panelBox && activeMenu === 'more') {
+        const pos = placeMoreMenu(visiblePart(screen, area), { ...next,
+          right: next.left + size.width, bottom: next.top + size.height }, panelBox, area);
+        const left = Math.round(pos.left - next.left), top = Math.round(pos.top - next.top);
+        setMorePosition(old => old.left === left && old.top === top ? old : {left, top});
+      } else if (panelBox) {
         const centre = next.left + size.width / 2;
         const left = Math.min(Math.max(centre - panelBox.width / 2, 8), Math.max(8, window.innerWidth - panelBox.width - 8));
         const side = next.top - 12 - panelBox.height >= area.top + 8 ? 'above' : 'below';
@@ -257,7 +264,7 @@ export const SelectionActionBar: React.FC = () => {
       <div
         ref={panelRef}
         className="absolute flex flex-col items-center w-max max-w-[calc(100vw-16px)]"
-        style={panel.side === 'above' ? { left: panel.left, bottom: '100%' } : { left: panel.left, top: '100%', paddingTop: 12 }}
+        style={activeMenu === 'more' ? morePosition : panel.side === 'above' ? { left: panel.left, bottom: '100%' } : { left: panel.left, top: '100%', paddingTop: 12 }}
       >
       {/* Floating Submenus */}
       {activeMenu === 'compass' && selectedCompassObj && <CompassSettings
@@ -544,7 +551,7 @@ export const SelectionActionBar: React.FC = () => {
       {/* More: the less common actions, each with a visible label */}
       {activeMenu === 'more' && (
         <div
-          className="wb-sel-more mb-3 p-2 bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-white/10 grid grid-cols-2 gap-1 animate-scale-up"
+          className="wb-sel-more p-2 bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-white/10 grid grid-cols-2 gap-1 animate-scale-up"
           role="menu"
           aria-label="More actions"
           onClick={(e) => e.stopPropagation()}
@@ -556,14 +563,14 @@ export const SelectionActionBar: React.FC = () => {
             <Copy className="w-5 h-5 text-teal-400" /><span>Copy</span>
           </button>
           <button type="button" role="menuitem" title="Save selection to content library" aria-label="Save selection to content library" className="wb-sel-item" onClick={() => { openLibrary('content'); setActiveMenu('none'); }}>
-            <BookmarkPlus className="w-5 h-5 text-violet-400" /><span>Save to library</span>
+            <BookmarkPlus className="w-5 h-5 text-violet-400" /><span>Library</span>
           </button>
           <button type="button" role="menuitem" title={additiveSelection ? 'Tap objects to add them (on)' : 'Tap more objects to add them to this selection'} aria-label="Select more objects" aria-pressed={additiveSelection} className={`wb-sel-item ${additiveSelection ? 'is-on' : ''}`} onClick={() => { setAdditiveSelection(!additiveSelection); setActiveMenu('none'); }}>
-            {additiveSelection ? <Check className="w-5 h-5" /> : <SquareDashedMousePointer className="w-5 h-5 text-sky-400" />}<span>{additiveSelection ? 'Adding objects' : 'Add more objects'}</span>
+            {additiveSelection ? <Check className="w-5 h-5" /> : <SquareDashedMousePointer className="w-5 h-5 text-sky-400" />}<span>{additiveSelection ? 'Adding' : 'Add more'}</span>
           </button>
           {selectedIds.length > 1 && (
             <button type="button" role="menuitem" title="Group Objects (Ctrl+G)" aria-label="Group objects" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.groupObjects(selectedIds); setActiveMenu('none'); }}>
-              <Combine className="w-5 h-5 text-amber-400" /><span>Group together</span>
+              <Combine className="w-5 h-5 text-amber-400" /><span>Group</span>
             </button>
           )}
           {selectedObjects.some(obj => obj.type === 'group') && (
@@ -573,7 +580,7 @@ export const SelectionActionBar: React.FC = () => {
           )}
           {selectedObjects.some(obj => !obj.locked) ? (
             <button type="button" role="menuitem" title="Lock Objects (Ctrl+Shift+L)" aria-label="Lock objects" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.lockObjects(selectedIds); setActiveMenu('none'); }}>
-              <Lock className="w-5 h-5 text-slate-400" /><span>Lock in place</span>
+              <Lock className="w-5 h-5 text-slate-400" /><span>Lock</span>
             </button>
           ) : (
             <button type="button" role="menuitem" title="Unlock Objects (Ctrl+Shift+L)" aria-label="Unlock objects" className="wb-sel-item" onClick={() => { engine?.getObjectManager()?.unlockObjects(selectedIds); setActiveMenu('none'); }}>
@@ -581,7 +588,7 @@ export const SelectionActionBar: React.FC = () => {
             </button>
           )}
           <button type="button" role="menuitem" title="Layer Order" aria-label="Layer Order" className="wb-sel-item" onClick={() => setActiveMenu('order')}>
-            <BringToFront className="w-5 h-5 text-primary-400" /><span>Bring forward or back</span>
+            <BringToFront className="w-5 h-5 text-primary-400" /><span>Layers</span>
           </button>
         </div>
       )}
@@ -591,9 +598,9 @@ export const SelectionActionBar: React.FC = () => {
       {/* Main Glass Action Bar */}
       {/* Centred with -translate-x-1/2, so an intrinsically wide row spills off
           both screen edges on a phone. It wraps instead of overflowing. */}
-      <div className="flex flex-wrap lg:flex-nowrap justify-center items-center gap-1.5 p-1.5 bg-slate-900/90 backdrop-blur-2xl border border-slate-700/70 rounded-2xl shadow-2xl ring-1 ring-white/10">
+      <div className="wb-compact-actions flex flex-wrap justify-center items-center gap-1.5 p-1.5 bg-slate-900/90 backdrop-blur-2xl border border-slate-700/70 rounded-2xl shadow-2xl ring-1 ring-white/10">
         {/* Selection Count Pill */}
-        <div className="px-3 py-1 bg-primary-500/20 text-primary-400 border border-primary-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5">
+        <div className="wb-selected-count px-3 py-1 bg-primary-500/20 text-primary-400 border border-primary-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5">
           <span>{selectedIds.length}</span>
           <span className="text-[11px] font-normal text-primary-300">
             {selectedIds.length === 1 ? (isSingleTextSelected ? 'text' : 'item') : 'items'}
@@ -687,7 +694,7 @@ export const SelectionActionBar: React.FC = () => {
               className="wb-sel-main wb-sel-convert"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Convert to Text</span>
+              <span>To text</span>
             </button>
 
             {/* Separator */}

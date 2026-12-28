@@ -1,0 +1,64 @@
+/* Compact, labelled by title and aria-label even at the smallest width. */
+.wb-selection-bar .wb-compact-actions {
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  gap: 2px;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px #28245518;
+}
+.wb-selection-bar .wb-compact-actions > .wb-selected-count {
+  padding: 0;
+  min-width: 26px;
+  height: 26px;
+  justify-content: center;
+  margin: 0 3px;
+  border-radius: 9px;
+}
+.wb-compact-actions > .wb-selected-count span + span,
+.wb-compact-actions > div.h-6,
+.wb-compact-actions > button:is(.wb-sel-main,[aria-label="Change Color"],[aria-label="Change Style"],[aria-label="Guide Settings"]) > span {
+  display: none;
+}
+.wb-selection-bar .wb-compact-actions > button:is(.wb-sel-main,[aria-label="Change Color"],[aria-label="Change Style"],[aria-label="Guide Settings"]) {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 6px;
+  justify-content: center;
+  border-radius: 10px;
+}
+.wb-compact-actions > button svg { width: 18px; height: 18px; }
+.wb-selection-bar .wb-compact-actions > div > button.wb-sel-main { padding: 6px; min-height: 38px; font-size: 12px; }
+.wb-selection-bar .wb-sel-more[role=menu] {
+  width: min(300px, calc(100vw - 20px));
+  min-width: 0;
+  max-height: 45dvh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 2px;
+  padding: 5px;
+  border-radius: 15px;
+  box-shadow: 0 6px 24px #28245520;
+}
+.wb-selection-bar .wb-sel-more .wb-sel-item {
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 1px;
+  gap: 3px;
+  min-height: 48px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  border-radius: 10px;
+}
+.wb-selection-bar .wb-sel-more .wb-sel-item svg { width:18px; height:18px; }
+@media (pointer:coarse) {
+  .wb-selection-bar .wb-compact-actions > button:is(.wb-sel-main,[aria-label="Change Color"],[aria-label="Change Style"],[aria-label="Guide Settings"]) {
+    min-width: 42px;
+    min-height: 44px;
+  }
+}
+@media(max-width:380px) {
+  .wb-selection-bar .wb-compact-actions > .wb-selected-count { display:none; }
+  .wb-selection-bar .wb-compact-actions { gap:1px; padding:3px; }
+}
