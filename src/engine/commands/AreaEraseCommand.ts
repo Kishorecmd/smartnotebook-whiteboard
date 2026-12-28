@@ -3,7 +3,7 @@ import { generateId } from '../../utils';
 
 export class AreaEraseCommand implements ICommand {
   public readonly id: string;
-  public readonly name: string = 'Area Erase';
+  public readonly name: string;
   private originalObjects: WhiteboardObject[];
   private modifiedObjects: WhiteboardObject[];
   private setObjectsRef: (objects: WhiteboardObject[]) => void;
@@ -11,8 +11,10 @@ export class AreaEraseCommand implements ICommand {
   constructor(
     originalObjects: WhiteboardObject[],
     modifiedObjects: WhiteboardObject[],
-    setObjectsRef: (objects: WhiteboardObject[]) => void
+    setObjectsRef: (objects: WhiteboardObject[]) => void,
+    name: string = 'Area Erase'
   ) {
+    this.name = name;
     this.id = generateId('cmd');
     this.originalObjects = originalObjects;
     this.modifiedObjects = modifiedObjects;

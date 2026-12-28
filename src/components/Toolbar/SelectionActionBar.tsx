@@ -1,4 +1,5 @@
 import { MathSettings } from './MathSettings';
+import { LabLink } from '../../maths-lab/register';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   SquareDashedMousePointer,
@@ -285,6 +286,7 @@ export const SelectionActionBar: React.FC = () => {
             <span className="font-semibold">{selectedGuideObj.toolId === 'number-line' ? 'Number line' : selectedGuideObj.toolId === 'protractor' ? 'Protractor Settings' : 'Ruler Settings'}</span>
           </div>
           
+          <LabLink tool={selectedGuideObj.toolId === 'number-line' ? 'line' : selectedGuideObj.toolId === 'protractor' ? 'angles' : 'tape'}>{selectedGuideObj.toolId === 'number-line' ? 'Jumps with a frog' : selectedGuideObj.toolId === 'protractor' ? 'Moving angles' : 'Practise measuring'}</LabLink>
           {selectedGuideObj.toolId !== 'protractor' && <MathSettings
             key={selectedGuideObj.id + JSON.stringify(selectedGuideObj.toolData)}
             data={selectedGuideObj.toolData ?? {}} line={selectedGuideObj.toolId === 'number-line'}

@@ -29,7 +29,7 @@ export type PressureSensitivity = 'off' | 'low' | 'medium' | 'high';
 export type PenSmoothing = 'off' | 'low' | 'medium' | 'high';
 
 /** Which drawer of the selector a pen appears in. */
-export type PenGroup = 'quick' | 'more';
+export type PenGroup = 'quick' | 'more' | 'art';
 
 /**
  * How the stroke body is drawn. Kept deliberately small: each mode is a cheap
@@ -43,7 +43,10 @@ export type PenRenderMode =
   | 'nib' // width follows stroke direction against a fixed nib angle
   | 'glow' // bright core over a blurred halo
   | 'dotted'
-  | 'dashed';
+  | 'dashed'
+  | 'watercolour'
+  | 'spray'
+  | 'stamp'; // small pictures along the path
 
 export interface PenPreset {
   id: string;
@@ -78,6 +81,8 @@ export interface PenPreset {
   roughness?: number;
   /** Crayon specific: stable texture seed */
   textureSeed?: number;
+  /** What a pattern brush repeats. */
+  stamp?: 'grass' | 'flower' | 'star' | 'leaf';
   /** Nib angle in radians for the calligraphy pen. */
   nibAngle?: number;
   autoNib?: boolean;

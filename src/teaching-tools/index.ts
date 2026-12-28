@@ -36,6 +36,8 @@ import { registerFractionTool } from './fraction-tool/FractionTool';
 import { registerGeometryShapesTool } from './geometry-shapes/GeometryShapesTool';
 import { registerSoundMonitorTool } from './sound-monitor/SoundMonitorTool';
 import { registerActivityTools } from './activities/register';
+import { registerMathsLab } from '../maths-lab/register';
+import { registerScienceLab } from '../science-lab/register';
 
 let initialized = false;
 export function initializeTeachingTools() {
@@ -43,6 +45,8 @@ export function initializeTeachingTools() {
   initialized = true;
   
   registerCoreTeachingTools();
+  registerMathsLab();
+  registerScienceLab();
   registerCalculator();
   registerTimer();
   registerRandomPicker();

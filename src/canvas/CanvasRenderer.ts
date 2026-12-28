@@ -1,6 +1,11 @@
-import type { CompassObject } from '../types';
+import type { CompassObject, ToolSettings } from '../types';
 import { measurements, tau } from '../teaching-tools/compass/CompassInteraction';
 import { graphPaper } from '../canvas/graphPaper';
+import { drawSoftened } from '../art/soften';
+import { drawSymmetryGuides, eachSymmetryView, symmetryMoves } from '../art/symmetry';
+import { layerOf } from '../art/layers';
+import { pickUp, smudgeStep } from '../art/smudge';
+import type { ReplayView } from '../art/replay';
 import { AnimatedPicture } from './AnimatedPicture';
 import { CoordinateTransformer } from './CoordinateTransformer';
 import { StrokeRenderer } from './StrokeRenderer';
@@ -31,7 +36,8 @@ import {
 import { AudioCardRenderer, AudioCardState } from '../media/audio/AudioCardRenderer';
 import { MediaManager } from '../media/MediaManager';
 import { PdfRenderer } from '../media/pdf/PdfRenderer';
-import { getObjectBoundingBox, boxesIntersect } from '../utils';
+import { getObjectBoundingBox, boxesIntersect, rotatePoint } from '../utils';
+import type { FloodFillResponse } from '../engine/workers/FloodFillWorker';
 import { isDarkColour } from '../utils/color.utils';
 
 export interface CanvasRendererOptions {
@@ -46,7 +52,17 @@ export interface CanvasRendererOptions {
     height: number;
     originalWidth: number;
     originalHeight: number;
+    art: boolean;
+    /** Where the teacher tapped, on the page. */
+    point: Point;
   }) => void | Promise<void>;
+}
+
+export interface FillOptions {
+  /** Art Studio: paper lines and the tracing picture do not stop the colour, and small openings are closed. */
+  art?: boolean;
+  /** Called instead of painting when the colour would run off the screen. */
+  onOpen?: () => void;
 }
 
 export interface ActiveShapeParams {
@@ -113,7 +129,7 @@ export class CanvasRenderer {
 
   private animationFrameId: number | null = null;
   private onFloodFillResult?: CanvasRendererOptions['onFloodFillResult'];
-  private floodFillWorker: Worker | null = null;
+  private floodFillWorkers = new Set<Worker>();
   
   // Teaching tools
   private transientStrokes: FreehandStroke[] = [];
@@ -177,12 +193,6 @@ export class CanvasRenderer {
   }
 
   public setObjects(objects: WhiteboardObject[]): void {
-    // A fill result is derived from a specific rendered frame. Discard it if
-    // the page/object set changes before the worker finishes, otherwise an
-    // asynchronous result could be committed onto a different page.
-    this.floodFillWorker?.terminate();
-    this.floodFillWorker = null;
-
     const retainedIds = new Set(objects.map((object) => object.id));
     for (const [objectId, url] of this.imageObjectUrls) {
       if (!retainedIds.has(objectId)) {
@@ -297,20 +307,20 @@ export class CanvasRenderer {
     this.isOverlayDirty = true;
   }
 
-  public dispatchFloodFill(worldPoint: Point, color: string, opacity: number): void {
+  public dispatchFloodFill(worldPoint: Point, color: string, opacity: number, { art = false, onOpen }: FillOptions = {}): void {
     if (!this.onFloodFillResult || this.canvas.width <= 0 || this.canvas.height <= 0) return;
 
-    // Flood-fill the currently visible rendered scene, then keep only pixels
-    // changed by the worker. The transparent result becomes a normal durable
-    // image object, so save/export/undo work exactly like imported artwork.
-    this.renderMainScene();
-    let source: ImageData;
+    // Flood-fill the currently visible scene. The painted area becomes a normal
+    // durable image object, so save/export/undo work exactly like imported artwork.
+    this.renderMainScene(art);
+    let source: ImageData | null = null;
     try {
       source = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
     } catch (error) {
       console.warn('The canvas could not be read for filling:', error);
-      return;
     }
+    if (art) this.renderMainScene();
+    if (!source) return;
 
     const screenPoint = this.transformer.worldToScreen(worldPoint);
     const startX = Math.floor(screenPoint.x * this.dpr);
@@ -322,93 +332,234 @@ export class CanvasRenderer {
     swatch.height = 1;
     const swatchContext = swatch.getContext('2d');
     if (!swatchContext) return;
-    swatchContext.clearRect(0, 0, 1, 1);
     swatchContext.globalAlpha = Math.min(1, Math.max(0, opacity));
     swatchContext.fillStyle = color;
     swatchContext.fillRect(0, 0, 1, 1);
     const [r, g, b, a] = swatchContext.getImageData(0, 0, 1, 1).data;
-    const original = new Uint8ClampedArray(source.data);
 
-    this.floodFillWorker?.terminate();
+    // Where this frame sits on the page, noted now: the teacher may pan before the answer comes back.
+    const { dpr } = this;
+    const zoom = this.transformer.getZoom();
+    const origin = this.transformer.screenToWorld({ x: 0, y: 0 });
+
     const worker = new Worker(new URL('../engine/workers/FloodFillWorker.ts', import.meta.url), {
       type: 'module',
     });
-    this.floodFillWorker = worker;
-    const requestId = `fill_${Date.now()}`;
+    // Several can run at once, so tapping quickly from shape to shape loses none of them.
+    this.floodFillWorkers.add(worker);
+    const finish = () => { worker.terminate(); this.floodFillWorkers.delete(worker); };
 
-    worker.onmessage = (event: MessageEvent<{
-      id: string;
-      imageData?: ImageData;
-      bounds?: { minX: number; minY: number; maxX: number; maxY: number } | null;
-      error?: string;
-    }>) => {
-      if (event.data.id !== requestId) return;
-      worker.terminate();
-      if (this.floodFillWorker === worker) this.floodFillWorker = null;
-      const { imageData, bounds, error } = event.data;
-      if (error || !imageData || !bounds) {
-        if (error) console.warn('Flood fill failed:', error);
-        return;
-      }
+    worker.onmessage = (event: MessageEvent<FloodFillResponse>) => {
+      const { paint, bounds, open, error } = event.data;
+      if (error) console.warn('Flood fill failed:', error);
+      if (!paint || !bounds) { finish(); return; }
+      if (open && onOpen) { finish(); onOpen(); return; }
 
-      const pixelWidth = bounds.maxX - bounds.minX + 1;
-      const pixelHeight = bounds.maxY - bounds.minY + 1;
       const mask = document.createElement('canvas');
-      mask.width = pixelWidth;
-      mask.height = pixelHeight;
-      const maskContext = mask.getContext('2d');
-      if (!maskContext) return;
-      const maskData = maskContext.createImageData(pixelWidth, pixelHeight);
-
-      for (let y = 0; y < pixelHeight; y++) {
-        for (let x = 0; x < pixelWidth; x++) {
-          const sourceIndex = ((bounds.minY + y) * imageData.width + bounds.minX + x) * 4;
-          const changed = original[sourceIndex] !== imageData.data[sourceIndex]
-            || original[sourceIndex + 1] !== imageData.data[sourceIndex + 1]
-            || original[sourceIndex + 2] !== imageData.data[sourceIndex + 2]
-            || original[sourceIndex + 3] !== imageData.data[sourceIndex + 3];
-          if (!changed) continue;
-          const targetIndex = (y * pixelWidth + x) * 4;
-          maskData.data[targetIndex] = r;
-          maskData.data[targetIndex + 1] = g;
-          maskData.data[targetIndex + 2] = b;
-          maskData.data[targetIndex + 3] = a;
-        }
-      }
-      maskContext.putImageData(maskData, 0, 0);
-
+      mask.width = paint.width;
+      mask.height = paint.height;
+      mask.getContext('2d')?.putImageData(paint, 0, 0);
       mask.toBlob((blob) => {
-        if (!blob || this.isDisposed) return;
-        const topLeft = this.transformer.screenToWorld({
-          x: bounds.minX / this.dpr,
-          y: bounds.minY / this.dpr,
-        });
-        const zoom = this.transformer.getZoom();
+        // Turning the page cancels a fill, so colour never lands on another page.
+        const wanted = this.floodFillWorkers.has(worker);
+        finish();
+        if (!blob || !wanted || this.isDisposed) return;
         void this.onFloodFillResult?.({
           blob,
-          x: topLeft.x,
-          y: topLeft.y,
-          width: pixelWidth / this.dpr / zoom,
-          height: pixelHeight / this.dpr / zoom,
-          originalWidth: pixelWidth,
-          originalHeight: pixelHeight,
+          x: origin.x + bounds.minX / dpr / zoom,
+          y: origin.y + bounds.minY / dpr / zoom,
+          width: paint.width / dpr / zoom,
+          height: paint.height / dpr / zoom,
+          originalWidth: paint.width,
+          originalHeight: paint.height,
+          art,
+          point: worldPoint,
         });
       }, 'image/png');
     };
 
     worker.onerror = (event) => {
       console.warn('Flood fill worker stopped:', event.message);
-      worker.terminate();
-      if (this.floodFillWorker === worker) this.floodFillWorker = null;
+      finish();
     };
     worker.postMessage({
-      id: requestId,
       imageData: source,
       startX,
       startY,
       fillColor: { r, g, b, a },
-      tolerance: 24,
+      gap: art ? Math.round(14 * dpr) : 0,
+      under: art ? Math.round(2 * dpr) : 0,
     });
+  }
+
+  /** Drops fills still being worked out, such as when the page is turned. */
+  public cancelFills(): void {
+    for (const worker of this.floodFillWorkers) worker.terminate();
+    this.floodFillWorkers.clear();
+  }
+
+  // --- Art Studio ---
+
+  private art: ToolSettings['art'];
+  private replay: ReplayView | null = null;
+  private smudge: { sheet: HTMLCanvasElement; ctx: CanvasRenderingContext2D; ids: Set<string>; held?: Float32Array; size: number; last: Point; scale: number; origin: Point;
+    touched: { minX: number; minY: number; maxX: number; maxY: number } | null; baking: boolean } | null = null;
+
+  /** Mirror guides, and which steps of a drawing are showing. */
+  public setArtView(art: ToolSettings['art']): void {
+    this.art = art;
+    this.requestRender();
+  }
+
+  /** Shows the page part-way through being drawn. Only the screen changes, never the page. */
+  public setReplay(view: ReplayView | null): void {
+    this.replay = view;
+    this.requestRender();
+  }
+
+  private isShowing(obj: WhiteboardObject): boolean {
+    return obj.visible && !this.replay?.hidden.has(obj.id) && !(this.art?.step && (obj.artStep ?? 0) > this.art.step);
+  }
+
+  /** Lifts the colouring in view onto a sheet of its own, ready to be pushed about. */
+  public beginSmudge(at: Point): 'ready' | 'empty' | 'busy' {
+    if (this.smudge) return 'busy';
+    const view = this.transformer.getVisibleWorldBounds(this.width, this.height);
+    const colouring = this.objects.filter((obj) => layerOf(obj) === 'colour' && this.isShowing(obj) && !obj.locked && boxesIntersect(view, getObjectBoundingBox(obj, 10)));
+    if (!colouring.length) return 'empty';
+    const sheet = document.createElement('canvas');
+    sheet.width = this.canvas.width;
+    sheet.height = this.canvas.height;
+    const ctx = sheet.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return 'empty';
+    this.transformer.applyToContext(ctx, this.dpr);
+    for (const obj of colouring) this.drawPaint(ctx, obj);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.smudge = { sheet, ctx, ids: new Set(colouring.map((obj) => obj.id)), size: 0, last: at, touched: null, baking: false,
+      scale: this.dpr * this.transformer.getZoom(), origin: this.transformer.screenToWorld({ x: 0, y: 0 }) };
+    return 'ready';
+  }
+
+  public smudgeTo(to: Point, radius: number): void {
+    const { smudge } = this;
+    if (!smudge || smudge.baking) return;
+    const { ctx, origin, scale } = smudge;
+    const size = Math.max(6, Math.min(260, Math.round(radius * 2 * scale)));
+    const place = (p: Point) => ({ x: Math.round((p.x - origin.x) * scale - size / 2), y: Math.round((p.y - origin.y) * scale - size / 2) });
+    try {
+      if (!smudge.held || smudge.size !== size) {
+        const from = place(smudge.last);
+        smudge.held = pickUp(ctx.getImageData(from.x, from.y, size, size).data);
+        smudge.size = size;
+      }
+      const far = Math.hypot(to.x - smudge.last.x, to.y - smudge.last.y), steps = Math.min(60, Math.ceil(far * scale / Math.max(1, size * 0.12)));
+      for (let i = 1; i <= steps; i++) {
+        const at = place({ x: smudge.last.x + (to.x - smudge.last.x) * i / steps, y: smudge.last.y + (to.y - smudge.last.y) * i / steps });
+        const patch = ctx.getImageData(at.x, at.y, size, size);
+        smudgeStep(patch.data, smudge.held, size);
+        ctx.putImageData(patch, at.x, at.y);
+        const box = smudge.touched ?? { minX: at.x, minY: at.y, maxX: at.x, maxY: at.y };
+        smudge.touched = { minX: Math.min(box.minX, at.x), minY: Math.min(box.minY, at.y), maxX: Math.max(box.maxX, at.x + size), maxY: Math.max(box.maxY, at.y + size) };
+      }
+      smudge.last = to;
+    } catch (error) {
+      console.warn('The colouring could not be read for smudging:', error);
+      this.dropSmudge();
+    }
+    this.requestRender();
+  }
+
+  /** The colouring under the smudge as one picture: drawn afresh, so parts off the screen are whole too. */
+  public async bakeSmudge(): Promise<{ blob: Blob; x: number; y: number; width: number; height: number; originalWidth: number; originalHeight: number; ids: string[]; artStep?: number } | null> {
+    const { smudge } = this;
+    if (!smudge?.touched || smudge.baking) return null;
+    smudge.baking = true;
+    const { origin, scale, sheet } = smudge;
+    const left = Math.max(0, smudge.touched.minX), top = Math.max(0, smudge.touched.minY);
+    const right = Math.min(sheet.width, smudge.touched.maxX), bottom = Math.min(sheet.height, smudge.touched.maxY);
+    if (right <= left || bottom <= top) return null;
+    const area = { minX: origin.x + left / scale, minY: origin.y + top / scale, maxX: origin.x + right / scale, maxY: origin.y + bottom / scale, width: (right - left) / scale, height: (bottom - top) / scale };
+    const used = this.objects.filter((obj) => smudge.ids.has(obj.id) && boxesIntersect(area, getObjectBoundingBox(obj, 10)));
+    if (!used.length) return null;
+    const boxes = [area, ...used.map((obj) => getObjectBoundingBox(obj, 10))];
+    // On the same pixel grid as the sheet, so nothing shifts or softens when the picture takes over.
+    const x0 = Math.floor((Math.min(...boxes.map((b) => b.minX)) - origin.x) * scale), y0 = Math.floor((Math.min(...boxes.map((b) => b.minY)) - origin.y) * scale);
+    const x1 = Math.ceil((Math.max(...boxes.map((b) => b.maxX)) - origin.x) * scale), y1 = Math.ceil((Math.max(...boxes.map((b) => b.maxY)) - origin.y) * scale);
+    const shrink = Math.min(1, Math.sqrt(12_000_000 / ((x1 - x0) * (y1 - y0))));
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round((x1 - x0) * shrink));
+    out.height = Math.max(1, Math.round((y1 - y0) * shrink));
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+    ctx.setTransform(scale * shrink, 0, 0, scale * shrink, (-origin.x * scale - x0) * shrink, (-origin.y * scale - y0) * shrink);
+    for (const obj of used) this.drawPaint(ctx, obj);
+    ctx.setTransform(shrink, 0, 0, shrink, -x0 * shrink, -y0 * shrink);
+    ctx.clearRect(left, top, right - left, bottom - top);
+    ctx.drawImage(sheet, left, top, right - left, bottom - top, left, top, right - left, bottom - top);
+    const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
+    const steps = used.map((obj) => obj.artStep ?? 0);
+    return blob && { blob, x: origin.x + x0 / scale, y: origin.y + y0 / scale, width: (x1 - x0) / scale, height: (y1 - y0) / scale,
+      originalWidth: out.width, originalHeight: out.height, ids: used.map((obj) => obj.id), artStep: Math.max(...steps) || undefined };
+  }
+
+  /** The smudge in hand or being stored, to tell whether it is still the same one later. */
+  public currentSmudge(): object | null {
+    return this.smudge;
+  }
+
+  public dropSmudge(): void {
+    if (!this.smudge) return;
+    this.smudge = null;
+    this.requestRender();
+  }
+
+  /** Has a picture ready before it is added, so there is no blink while it opens. */
+  public primeImage(id: string, blob: Blob): Promise<void> {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob), img = new Image();
+      img.onload = () => { this.imageObjectUrls.set(id, url); this.imageCache.set(id, img); resolve(); };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+      img.src = url;
+    });
+  }
+
+  /** Lines, shapes and pictures: everything Art Studio can lighten, smudge or replay. */
+  private drawPaint(ctx: CanvasRenderingContext2D, obj: WhiteboardObject, onDark = false): void {
+    const done = this.replay?.partial.get(obj.id);
+    if (done !== undefined) {
+      if (obj.type === 'stroke') obj = { ...obj, points: obj.points.slice(0, Math.max(1, Math.ceil(obj.points.length * done))) };
+      else if (obj.type === 'shape' || obj.type === 'image') obj = { ...obj, opacity: (obj.opacity ?? 1) * done };
+    }
+    const draw = (to: CanvasRenderingContext2D, plain: boolean) => {
+      if (obj.type === 'stroke') StrokeRenderer.renderStroke(to, obj, plain);
+      else if (obj.type === 'shape') ShapeRenderer.renderShape(to, obj);
+      else if (obj.type === 'image') this.renderImage(to, obj);
+    };
+    if (obj.soft?.length) drawSoftened(ctx, obj, !onDark && obj.type === 'stroke' && obj.penSettings?.compositeMode === 'multiply', (to) => draw(to, true));
+    else draw(ctx, onDark);
+  }
+
+  private probe: CanvasRenderingContext2D | null = null;
+
+  /** Whether a poured colour has paint at a point, rather than being clear there. */
+  public paintedAt(obj: ImageObject, worldPoint: Point): boolean {
+    const image = this.imageCache.get(obj.id);
+    if (!image?.complete || !image.naturalWidth) return false;
+    const centre = { x: obj.x + obj.width / 2, y: obj.y + obj.height / 2 };
+    const local = obj.rotation ? rotatePoint(worldPoint, centre, -obj.rotation) : worldPoint;
+    let u = (local.x - obj.x) / obj.width, v = (local.y - obj.y) / obj.height;
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) return false;
+    if (obj.flipX) u = 1 - u;
+    if (obj.flipY) v = 1 - v;
+    if (!this.probe) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      this.probe = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!this.probe) return false;
+    this.probe.clearRect(0, 0, 1, 1);
+    this.probe.drawImage(image, -Math.floor(u * image.naturalWidth), -Math.floor(v * image.naturalHeight));
+    return this.probe.getImageData(0, 0, 1, 1).data[3] > 20;
   }
 
   /** Samples the rendered scene, including raster images and page backgrounds. */
@@ -459,7 +610,7 @@ export class CanvasRenderer {
   /**
    * Renders the main static scene (Background + Committed objects).
    */
-  public renderMainScene(): void {
+  public renderMainScene(forFilling = false): void {
     if (this.width <= 0 || this.height <= 0) return;
 
     const ctx = this.ctx;
@@ -476,16 +627,29 @@ export class CanvasRenderer {
     this.transformer.applyToContext(ctx, this.dpr);
 
     // 3. Draw background pattern if enabled (grid, dots, lines)
-    this.renderBackgroundPattern(ctx);
+    if (!forFilling) this.renderBackgroundPattern(ctx);
 
     // 4. Viewport culling calculation
     const visibleBounds = this.transformer.getVisibleWorldBounds(this.width, this.height);
     const zoom = this.transformer.getZoom();
     const onDark = isDarkColour(this.background);
+    let smudgeDrawn = false;
 
     for (let i = 0; i < this.objects.length; i++) {
       const obj = this.objects[i];
-      if (!obj.visible) continue;
+      if (!this.isShowing(obj)) continue;
+      // Paint runs under tracing pictures and the printed numbers of an activity.
+      if (forFilling && (obj.artLayer === 'reference' || (obj.type === 'text' && obj.locked && obj.artLayer))) continue;
+      if (this.smudge?.ids.has(obj.id)) {
+        if (!smudgeDrawn) {
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(this.smudge.sheet, 0, 0);
+          ctx.restore();
+          smudgeDrawn = true;
+        }
+        continue;
+      }
 
       // Culling check
       const objBox = getObjectBoundingBox(obj, 10);
@@ -493,10 +657,8 @@ export class CanvasRenderer {
         continue;
       }
 
-      if (obj.type === 'stroke') {
-        StrokeRenderer.renderStroke(ctx, obj, onDark);
-      } else if (obj.type === 'shape') {
-        ShapeRenderer.renderShape(ctx, obj);
+      if (obj.type === 'stroke' || obj.type === 'shape' || obj.type === 'image') {
+        this.drawPaint(ctx, obj, onDark);
       } else if (obj.type === 'text') {
         TextRenderer.renderText(ctx, obj as any);
       } else if ((obj.type === 'arc' || obj.type === 'circle') && this.sweepPreview?.id === obj.id) {
@@ -513,8 +675,6 @@ export class CanvasRenderer {
         GeometryRenderer.renderArc(ctx, obj as any);
       } else if (obj.type === 'compass') {
         CompassRenderer.render(ctx, obj as any, zoom);
-      } else if (obj.type === 'image') {
-        this.renderImage(ctx, obj as ImageObject);
       } else if (obj.type === 'coloringRegion') {
         const region = obj as any; // Cast to access points/fillColor safely if types aren't fully resolved
         if (region.points && region.points.length > 0) {
@@ -605,6 +765,7 @@ export class CanvasRenderer {
     if (!img.complete || img.naturalWidth === 0) return;
 
     ctx.save();
+    ctx.globalAlpha = obj.opacity ?? 1;
     ctx.translate(obj.x, obj.y);
     if (obj.rotation) {
       ctx.translate(obj.width / 2, obj.height / 2);
@@ -1174,6 +1335,10 @@ export class CanvasRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.transformer.applyToContext(ctx, this.dpr);
 
+    const symmetry = this.art?.symmetry;
+    if (symmetry) drawSymmetryGuides(ctx, symmetry, this.transformer.getVisibleWorldBounds(this.width, this.height), this.transformer.getZoom());
+    const moves = symmetry ? symmetryMoves(symmetry) : [];
+
     // 1. Render active in-progress strokes in world coordinates
     for (const stroke of this.activeStrokes.values()) {
       if (stroke.points.length > 0) {
@@ -1187,12 +1352,17 @@ export class CanvasRenderer {
           stroke.penId,
           stroke.penSettings
         );
+        for (const move of moves) {
+          StrokeRenderer.renderActiveStroke(ctx, stroke.tool, stroke.points.map(move), stroke.color, stroke.width, stroke.opacity, stroke.penId, stroke.penSettings);
+        }
       }
     }
 
     // 2. Render active shape in progress
     if (this.activeShapeParams) {
-      ShapeRenderer.renderActiveShapePreview(ctx, this.activeShapeParams);
+      const shape = this.activeShapeParams;
+      ShapeRenderer.renderActiveShapePreview(ctx, shape);
+      if (symmetry) eachSymmetryView(ctx, symmetry, () => ShapeRenderer.renderActiveShapePreview(ctx, shape));
     }
 
     // 3. Render selection bounding box & handles
@@ -1383,7 +1553,6 @@ export class CanvasRenderer {
     for (const picture of this.animatedPictures.values()) picture.stop();
     this.animatedPictures.clear();
     this.pendingImageLoads.clear();
-    this.floodFillWorker?.terminate();
-    this.floodFillWorker = null;
+    this.cancelFills();
   }
 }

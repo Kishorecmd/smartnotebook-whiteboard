@@ -7,6 +7,8 @@ import { WidgetContent } from './Widgets';
 import './classroom.css';
 import { AudioLines, Settings, LoaderPinwheel, Eraser, Shapes, Ruler, Triangle, DraftingCompass, StickyNote, PenTool } from 'lucide-react';
 import { openOnBoard, type BoardAction } from '../teaching-tools/launch';
+import { openMathsLab } from '../maths-lab/open';
+import { openScienceLab } from '../science-lab/open';
 import { LessonsDialog } from '../lms/LessonsDialog';
 import { takeLinkResult } from '../lms/classroomLessons';
 
@@ -39,8 +41,8 @@ const backgroundNames = { meadow: 'Quiet meadow', sunrise: 'Golden hour', lavend
 const uid = () => crypto.randomUUID();
 const load = (): Workspace => { try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? parseWorkspace(raw) : initialWorkspace(); } catch { return initialWorkspace(); } };
 
-type Props = { onWhiteboard: () => void };
-export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
+type Props = { onWhiteboard: () => void; onArtStudio: () => void };
+export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard, onArtStudio }) => {
   const [workspace, setWorkspace] = useState(load);
   const [home, setHome] = useState(true);
   const [connection, setConnection] = useState(false);
@@ -112,11 +114,14 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
   const navigate = (target: RailTarget) => {
     if (target === 'home') setHome(true);
     else if (target === 'board') onWhiteboard();
+    else if (target === 'art') onArtStudio();
     else if (target === 'screens') { if (home) setHome(false); else setPanel(panel === 'screens' ? 'none' : 'screens'); }
     else if (target === 'attendance') { if (attendanceReady) setTaking(true); }
     else if (target === 'library') openInWhiteboard('library');
     else if (target === 'lessons') setLessonsOpen(true);
     else if (target === 'games') setGamesOpen(true);
+    else if (target === 'maths') { onWhiteboard(); openMathsLab(); }
+    else if (target === 'science') { onWhiteboard(); openScienceLab(); }
     else if (target === 'students') { if (attendanceReady) setRosterOpen(true); }
     else if (target === 'settings') setSettingsOpen(true);
     else setMore(true);

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type PointerEvent } from 'react';
 import { Clock as ClockIcon, Play, Pause } from 'lucide-react';
 import { TeachingToolRegistry } from '../TeachingToolRegistry';
 import { DraggableOverlay } from '../components/DraggableOverlay';
+import { LabLink } from '../../maths-lab/register';
 import { AnalogClock } from '../../clock/AnalogClock';
 
 export function ClockTool() {
@@ -48,6 +49,7 @@ export function ClockTool() {
     <div className="clock-teaching-tool">
       <AnalogClock time={time} onHourPointerDown={isRealtime ? undefined : event => handlePointerDown(event, 'hour')} onMinutePointerDown={isRealtime ? undefined : event => handlePointerDown(event, 'minute')} />
       <div className="clock-teaching-controls">
+        <LabLink tool="clock">Clock questions</LabLink>
         <button onClick={() => {
           dragCleanup.current?.();
           if (!isRealtime) setTime(new Date());

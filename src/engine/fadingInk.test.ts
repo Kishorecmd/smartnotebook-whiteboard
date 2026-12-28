@@ -12,7 +12,7 @@ function board() {
   const engine = Object.assign(Object.create(WhiteboardEngine.prototype), {
     objects: [] as WhiteboardObject[], transientStrokes: [] as FreehandStroke[], inkWrittenAfter: new WeakMap(), selectedIds: new Set(),
     callbacks: { onHistoryChange: (state: HistoryState) => { history = state; } },
-    renderer: { setTransientStrokes: () => {} },
+    renderer: { setTransientStrokes: () => {}, currentSmudge: () => null },
     render: () => {}, clearSelection: () => {},
     setObjects(objects: WhiteboardObject[]) { this.objects = objects; },
   });

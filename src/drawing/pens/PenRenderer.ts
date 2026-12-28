@@ -12,6 +12,7 @@ import {
 } from './PenEngine';
 import { drawNib } from './Calligraphy';
 import { CrayonRenderer } from './crayon/CrayonRenderer';
+import { drawSpray, drawStamps, drawWatercolour } from '../../art/brushes';
 
 /**
  * Draws a pen stroke. One entry point, `render`, used for both the committed
@@ -44,6 +45,15 @@ export class PenRenderer {
     // Older strokes retain the original variable-width rendering.
     if (preset.renderMode === 'nib' && preset.autoNib) {
       drawNib(ctx, points, preset, size);
+      ctx.restore();
+      return;
+    }
+
+    if (preset.renderMode === 'watercolour' || preset.renderMode === 'spray' || preset.renderMode === 'stamp') {
+      const path = isTap(points, size) ? [points[0]] : smoothPoints(points, preset);
+      if (preset.renderMode === 'watercolour') drawWatercolour(ctx, preset, path, size, opacity);
+      else if (preset.renderMode === 'spray') drawSpray(ctx, preset, path, size);
+      else drawStamps(ctx, preset, path, color, size);
       ctx.restore();
       return;
     }

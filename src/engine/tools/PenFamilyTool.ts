@@ -61,9 +61,9 @@ export class PenFamilyTool implements ITool {
     // A copy: the registered preset is shared, so it must stay as it is.
     const preset: PenPreset = { ...base, ...patternForSize(base, size) };
     if (preset.id === 'calligraphy') Object.assign(preset, automaticNib(size));
-    if (preset.renderMode === 'crayon') {
-      // Pick the grain once, then carry it through previews, shape snaps and undo.
-      preset.textureSeed = Math.floor(Math.random() * 0x7fffffff);
+    // Pick the grain once, then carry it through previews, shape snaps and undo.
+    if (preset.renderMode === 'crayon' || preset.group === 'art') preset.textureSeed = Math.floor(Math.random() * 0x7fffffff);
+    if (preset.id === 'crayon') {
       preset.textureDensity = settings.penTextureDensityOverride ?? preset.textureDensity;
       preset.roughness = settings.penRoughnessOverride ?? preset.roughness;
     }
@@ -142,6 +142,7 @@ export class PenFamilyTool implements ITool {
       textureDensity: preset.textureDensity,
       roughness: preset.roughness,
       textureSeed: preset.textureSeed,
+      stamp: preset.stamp,
     };
   }
 
@@ -222,7 +223,9 @@ export class PenFamilyTool implements ITool {
       return;
     }
 
-    const { preset, color, size, opacity } = this.resolve(engine);
+    const { preset, size, opacity, color: chosen } = this.resolve(engine);
+    const zones = engine.getToolSettings().art?.zones;
+    const color = zones ? zones.colours[Math.min(zones.colours.length - 1, Math.max(0, Math.floor(worldPoint.x / zones.width * zones.colours.length)))] : chosen;
     const snapped: SnappedPoint = preset.supportsSnapping
       ? engine.getRulerSnapper().snapPoint(worldPoint, e.pointerId, e.shiftKey)
       : { ...worldPoint };

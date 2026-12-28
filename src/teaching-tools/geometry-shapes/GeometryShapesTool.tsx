@@ -2,6 +2,7 @@ import React from 'react';
 import { Shapes } from 'lucide-react';
 import { TeachingToolRegistry } from '../TeachingToolRegistry';
 import { DraggableOverlay } from '../components/DraggableOverlay';
+import { LabLink } from '../../maths-lab/register';
 import { useWhiteboardStore } from '../../store';
 import { createStrokeObject } from '../../models';
 
@@ -67,6 +68,7 @@ export const GeometryShapesTool: React.FC = () => {
   return (
     <DraggableOverlay toolId="geometry-shapes" title="Geometry Shapes">
       <div style={{width: 'min(330px, 78vw)'}}>
+        <div className="mb-2 grid gap-2"><LabLink tool="solids">Turn 3D shapes</LabLink><LabLink tool="shapes">Corners and fold lines</LabLink></div>
         {[flat, solids].map((group, index) => <section key={index}>
           <h3 className="mb-2 mt-1 text-sm font-bold text-slate-700">{index ? '3D wireframes' : '2D shapes'}</h3>
           <div className="grid grid-cols-3 gap-2">

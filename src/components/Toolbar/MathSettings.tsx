@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { MatchCard } from '../../teaching-tools/ruler/MatchCard';
 import { intervals } from '../../teaching-tools/maths';
 
 export function MathSettings({ line, data, apply }: {
   line: boolean; data: Record<string, number>; apply: (changes: Record<string, number>) => void;
 }) {
   const [error, setError] = useState('');
+  const [matching, setMatching] = useState(false);
   const fields = line
     ? [['min', 'From', -10], ['max', 'To', 10], ['step', 'Step', 1]] as const
     : [['pixelsPerCm', 'Board pixels per cm', 40]] as const;
@@ -22,7 +24,9 @@ export function MathSettings({ line, data, apply }: {
     } else apply({ pixelsPerCm: value('pixelsPerCm') });
     setError('');
   }}>
-    {!line && <small>At 100% zoom, align the scale with a real ruler. Default is 40.</small>}
+    {!line && <><button type="button" onClick={() => setMatching(true)} className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 font-bold text-emerald-900">Match a real card</button>
+      {matching && <MatchCard start={data.pixelsPerCm ?? 40} close={() => setMatching(false)} onMatch={(pixelsPerCm) => { setMatching(false); apply({ pixelsPerCm }); }} />}
+      <small>Or type the size. Default is 40.</small></>}
     {fields.map(([name, label, fallback]) => <label key={name} className="flex items-center justify-between gap-2">
       {label}
       <input required name={name} type="number" step={line ? 0.001 : 0.1}

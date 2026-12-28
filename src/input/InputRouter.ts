@@ -50,6 +50,16 @@ export class InputRouter {
   public getCurrentState(): GestureState { return this.stateMachine.getState(); }
   public getPointerAction(pointerId: number): PointerAction | undefined { return this.routes.get(pointerId)?.action; }
 
+  /** In Art Studio children share the board, some with a pen and some with a finger, so a pen does not retire fingers. */
+  private fingerPaints(): boolean {
+    return this.getSettings().fingerDraw === 'auto' && Boolean(this.engine.getToolSettings().art);
+  }
+
+  /** Several children at one board: every finger draws, and none of them pinches or undoes. */
+  private drawsTogether(): boolean {
+    return Boolean(this.engine.getToolSettings().art?.together) && ['pen', 'eraser', 'fill'].includes(this.engine.getActiveToolType());
+  }
+
   /** Deterministically maps a physical input sample without changing the global toolbar tool. */
   public route(pointer: PointerState, event: PointerEvent): PointerRoute {
     if (pointer.classification === 'STYLUS') {
@@ -77,7 +87,7 @@ export class InputRouter {
       }
       // Stylus-less hardware has no other way to reach a drawing tool. Select
       // still selects, and a second finger still promotes to pan/zoom.
-      if (selectedTool !== 'select' && shouldFingerDraw(this.getSettings())) {
+      if (selectedTool !== 'select' && (shouldFingerDraw(this.getSettings()) || this.fingerPaints())) {
         const tool = this.engine.getActiveTool();
         if (tool) return { action: 'DRAW', tool, started: false };
       }
@@ -210,6 +220,11 @@ export class InputRouter {
   private handleTouchAdd(pointer: PointerState, event: PointerEvent, activePointers: PointerState[]): void {
     const route = this.routes.get(pointer.pointerId)!;
     if (route.action === 'IGNORE') return;
+    if (this.drawsTogether() && (route.action === 'DRAW' || route.action === 'ERASE')) {
+      if (!this.mediaPresses.has(pointer.pointerId)) this.startRoute(pointer, event, route);
+      this.stateMachine.transition(route.action === 'ERASE' ? GestureState.FINGER_ERASING : GestureState.FINGER_DRAWING);
+      return;
+    }
     const fingers = this.fingers(activePointers);
     this.beginOrGrowMultiFingerGesture(fingers);
 
