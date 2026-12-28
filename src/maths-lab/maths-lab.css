@@ -21,6 +21,9 @@
 .ml-body { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; overflow-x:hidden; overflow-y:auto; }
 .ml-body[hidden] { display:none; }
 .ml-chips { flex:none; display:flex; align-items:center; gap:7px; padding:8px 12px 2px; overflow-x:auto; scrollbar-width:none; font-size:14px; }
+.ml-topics { flex:none; display:flex; align-items:center; min-width:0; }
+.ml-topics .ml-chips { position:relative; flex:1; min-width:0; }
+.ml-topics .ml-arrow { flex:none; width:44px; height:44px; margin:4px 4px 0; display:grid; place-items:center; border:0; border-radius:50%; background:#2f7d54; color:#fff; }
 .ml-chips button,.ml-chips span { flex:none; min-height:40px; display:flex; align-items:center; padding:0 14px; border:1px solid #cbd9c6; border-radius:20px; background:#fff; font-weight:650; white-space:nowrap; }
 .ml-chips button[aria-pressed=true],.ml-chips span[data-turn=true] { background:#fbe8bd; border-color:#e0bb63; }
 .ml-stage { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
