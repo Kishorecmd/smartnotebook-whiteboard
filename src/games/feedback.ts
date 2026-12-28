@@ -37,6 +37,8 @@ export const playRattle = () => tones(Array.from({ length: 9 }, (_, i) => [180 +
 /** One soft click as a name flicks past in Random name. */
 export const playTick = () => tones([[880, 0, 0.03]], 'sine', 0.05);
 export const playTryAgain = () => tones([[220, 0, 0.22]], 'sine', 0.12);
+/** One steady note, for hearing pitch and loudness. `volume` runs from 0 to 1. */
+export const playNote = (frequency: number, volume: number) => tones([[frequency, 0, 1.1]], 'sine', 0.02 + volume * 0.22);
 export const playFinish = () => tones([[523, 0, 0.2], [659, 0.15, 0.2], [784, 0.3, 0.4]], 'triangle', 0.18);
 
 export function say(text: string) {
