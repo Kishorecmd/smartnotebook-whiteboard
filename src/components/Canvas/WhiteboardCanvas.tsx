@@ -279,9 +279,11 @@ export const WhiteboardCanvas: React.FC = () => {
     }
   }, [activePage.background, activePage.backgroundType]);
 
-  // The Magic Pen's spotlight belongs to the page it was drawn on; left open, it would darken the next one.
+  // The Magic Pen's spotlight and fading ink belong to the page they were drawn on, not to the next one.
   useEffect(() => {
-    useWhiteboardStore.getState().engine?.closeMagicFocus();
+    const engine = useWhiteboardStore.getState().engine;
+    engine?.closeMagicFocus();
+    engine?.clearFadingInk();
   }, [activePage.id]);
 
   return (

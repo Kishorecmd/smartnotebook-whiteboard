@@ -49,6 +49,11 @@ export class CommandManager {
     this.notify();
   }
 
+  /** The command that Undo would take back. */
+  public last(): ICommand | undefined {
+    return this.undoStack[this.undoStack.length - 1];
+  }
+
   public canUndo(): boolean {
     return this.undoStack.length > 0;
   }
