@@ -36,9 +36,7 @@ export const registerCoreTeachingTools = () => {
     type: 'pointer-tool',
     description: 'Drag a movable magnifying glass over the canvas.',
     onActivate: () => {
-      const store = useWhiteboardStore.getState();
-      store.updateToolSettings({ magicPenMode: 'magnifier' });
-      store.setTool('magic_pen');
+      useWhiteboardStore.getState().setTool('magic_pen');
     }
   });
 };

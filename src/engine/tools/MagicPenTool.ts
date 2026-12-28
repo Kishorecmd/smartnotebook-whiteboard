@@ -1,6 +1,6 @@
 import { HOLD_MS, HOLD_SLOP, recogniseShape } from '../shapeRecognition';
 import { ITool } from './ITool';
-import { Point } from '../../types';
+import { Point, ToolSettings } from '../../types';
 import { createStrokeObject } from '../../models';
 import { PenRegistry } from '../../drawing/pens';
 import type { WhiteboardEngine } from '../WhiteboardEngine';
@@ -24,6 +24,13 @@ export class MagicPenTool implements ITool {
     radius: number; resize: boolean; dismiss: boolean;
   } | null = null;
 
+  /** The Magnifying Glass teaching tool is always a magnifier, and leaves the Magic Pen's own mode alone. */
+  constructor(private readonly fixedMode?: ToolSettings['magicPenMode']) {}
+
+  private mode(engine: WhiteboardEngine) {
+    return this.fixedMode ?? engine.getToolSettings().magicPenMode;
+  }
+
   private show(mode: 'spotlight' | 'magnifier', center: Point, radius: number, engine: WhiteboardEngine) {
     if (mode === 'magnifier') {
       engine.setSpotlight(null);
@@ -35,7 +42,7 @@ export class MagicPenTool implements ITool {
   }
 
   private beginFocus(point: Point, id: number, engine: WhiteboardEngine) {
-    const mode = engine.getToolSettings().magicPenMode;
+    const mode = this.mode(engine);
     const focus = engine.getMagicFocus();
     if (focus) {
       const distance = Math.hypot(point.x - focus.center.x, point.y - focus.center.y);
@@ -69,7 +76,7 @@ export class MagicPenTool implements ITool {
   }
 
   private gesture(points: Point[], engine: WhiteboardEngine) {
-    if (engine.getToolSettings().magicPenMode !== 'auto' || points.length < 5) return false;
+    if (this.mode(engine) !== 'auto' || points.length < 5) return false;
     // Ignore small handwriting loops, even on zoomed boards.
     const shape = recogniseShape(points, 112 / engine.getTransformer().getZoom());
     if (!shape) return false;
@@ -86,7 +93,7 @@ export class MagicPenTool implements ITool {
    * letter O or an answer box would vanish while the teacher is writing.
    */
   private watchForHold(point: Point, id: number, engine: WhiteboardEngine): void {
-    if (engine.getToolSettings().magicPenMode !== 'auto') return;
+    if (this.mode(engine) !== 'auto') return;
     const slop = HOLD_SLOP / engine.getTransformer().getZoom();
     const held = this.holds.get(id);
     if (held && Math.hypot(point.x - held.at.x, point.y - held.at.y) <= slop) return;
@@ -109,7 +116,7 @@ export class MagicPenTool implements ITool {
   private look(points: Point[], engine: WhiteboardEngine) {
     const settings = engine.getToolSettings();
     const preset = PenRegistry.getOrDefault('magic');
-    const highlight = settings.magicPenMode === 'highlight';
+    const highlight = this.mode(engine) === 'highlight';
     return {
       points,
       color: settings.penColorOverride || settings.color,

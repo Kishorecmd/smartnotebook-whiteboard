@@ -51,6 +51,7 @@ import {
   EngineCallbacks,
   ViewportTransform,
   HistoryState,
+  ICommand,
   TextEditRequest,
   Point,
 } from '../types';
@@ -125,6 +126,9 @@ export class WhiteboardEngine {
 
   // Teaching Tools State
   private transientStrokes: FreehandStroke[] = [];
+  /** The history step each piece of fading ink was written after, so Undo takes back the newest thing first. */
+  private inkWrittenAfter = new WeakMap<FreehandStroke, ICommand | undefined>();
+  private inkFaded?: ReturnType<typeof setTimeout>;
   private spotlightPosition: Point | null = null;
   private spotlightRadius: number = 150;
   private magnifierPosition: Point | null = null;
@@ -193,11 +197,7 @@ export class WhiteboardEngine {
     this.registerTools();
 
     // 4. Initialize Command / History Stack
-    this.commandManager = new CommandManager(50, (state: HistoryState) => {
-      if (this.callbacks.onHistoryChange) {
-        this.callbacks.onHistoryChange(state);
-      }
-    });
+    this.commandManager = new CommandManager(50, (state: HistoryState) => this.reportHistory(state));
 
     // 5. Initialize Ruler Snapper
     this.rulerSnapper = new RulerSnapper(this);
@@ -225,7 +225,7 @@ export class WhiteboardEngine {
     this.tools.set('text', new TextTool());
     this.tools.set('laser', new LaserTool());
     this.tools.set('spotlight', new SpotlightTool());
-    this.tools.set('magic_pen', new MagicPenTool());
+    this.tools.set('magic_pen', new MagicPenTool('magnifier'));
     this.tools.set('pencil', new PencilTool());
     this.tools.set('brush', new BrushTool());
     this.tools.set('crayon', new CrayonTool());
@@ -558,6 +558,34 @@ export class WhiteboardEngine {
   public addTransientStroke(stroke: FreehandStroke): void {
     this.transientStrokes.push(stroke);
     this.renderer.setTransientStrokes(this.transientStrokes);
+    if (stroke.penId === 'magic') {
+      this.inkWrittenAfter.set(stroke, this.commandManager.last());
+      this.reportHistory();
+    }
+  }
+
+  /** Magic Pen ink that has not faded yet, oldest first. The laser is a pointer, not something to undo. */
+  private fadingInk(): FreehandStroke[] {
+    return this.transientStrokes.filter((stroke) => stroke.penId === 'magic' && this.inkTimeLeft(stroke) > 0);
+  }
+
+  private inkTimeLeft(stroke: FreehandStroke): number {
+    return stroke.createdAt + (stroke.maxAge ?? 0) - Date.now();
+  }
+
+  /** Fading ink can be undone too, so Undo stays available until the last of it has gone. */
+  private reportHistory(state: HistoryState = this.commandManager.getState()): void {
+    clearTimeout(this.inkFaded);
+    const left = Math.max(0, ...this.fadingInk().map((stroke) => this.inkTimeLeft(stroke)));
+    if (left > 0) this.inkFaded = setTimeout(() => this.reportHistory(), left);
+    this.callbacks.onHistoryChange?.({ ...state, canUndo: state.canUndo || left > 0 });
+  }
+
+  /** Fading ink belongs to the page it was written on, and Clear takes it away with the rest. */
+  public clearFadingInk(): void {
+    if (this.transientStrokes.length === 0) return;
+    this.setTransientStrokes([]);
+    this.reportHistory();
   }
 
   public getTransientStrokes(): FreehandStroke[] {
@@ -1347,6 +1375,12 @@ export class WhiteboardEngine {
   // --- History Actions ---
 
   public undo(): void {
+    const ink = this.fadingInk().pop();
+    if (ink && this.inkWrittenAfter.get(ink) === this.commandManager.last()) {
+      this.setTransientStrokes(this.transientStrokes.filter((stroke) => stroke !== ink));
+      this.reportHistory();
+      return;
+    }
     this.commandManager.undo();
   }
 
@@ -1355,6 +1389,7 @@ export class WhiteboardEngine {
   }
 
   public clearPage(): void {
+    this.clearFadingInk();
     if (this.objects.length === 0) return;
 
     const command = new ClearPageCommand(
@@ -1370,6 +1405,7 @@ export class WhiteboardEngine {
   }
 
   public dispose(): void {
+    clearTimeout(this.inkFaded);
     this.disposeAllVideos();
     this.inputManager.destroy();
     this.renderer.dispose();

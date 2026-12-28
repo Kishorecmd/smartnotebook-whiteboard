@@ -7,6 +7,7 @@ import type { FreehandStroke, Point, ShapeObject, ToolSettings, WhiteboardObject
 import { isDarkColour } from '../../utils/color.utils';
 import { neatOutline } from '../shapeRecognition';
 import type { WhiteboardEngine } from '../WhiteboardEngine';
+import { MagicPenTool } from './MagicPenTool';
 import { PenFamilyTool } from './PenFamilyTool';
 
 /** Records each drawing call with the settings in force at that moment. */
@@ -236,6 +237,17 @@ describe('Magic Pen', () => {
     draw(line);
     expect(faded[0].opacity).toBeLessThan(0.6);
     expect(faded[0].penSettings?.magicEffect).toBe('highlight');
+  });
+
+  it('writes after the Magnifying Glass, which magnifies whatever mode the pen is in', () => {
+    const { engine, board, event, faded, draw } = setup({ activePenId: 'magic', magicPenMode: 'ink' });
+    const glass = new MagicPenTool('magnifier');
+    glass.onPointerDown({ x: 10, y: 10 }, { x: 10, y: 10 }, event, board);
+    glass.onPointerUp({ x: 10, y: 10 }, { x: 10, y: 10 }, event, board);
+    expect(engine.setMagnifier).toHaveBeenCalledWith({ x: 10, y: 10 }, 150, 2);
+    expect(faded).toHaveLength(0);
+    draw(line);
+    expect(faded).toHaveLength(1);
   });
 
   it.each([['spotlight', 'setSpotlight'], ['magnifier', 'setMagnifier']] as const)('moves the %s instead of drawing', (magicPenMode, call) => {
