@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeSelectionBar, visiblePart, type Box } from './selectionBarPlacement';
+import { placeMoreMenu, placeSelectionBar, visiblePart, type Box } from './selectionBarPlacement';
 
 // The free canvas of a 1280x688 board: below a 64px header, above a 64px toolbar row.
 const area: Box = { left: 0, top: 64, right: 1280, bottom: 612 };
@@ -38,5 +38,21 @@ describe('Selection menu placement', () => {
     expect(part).toEqual({ left: 0, right: 200, top: 400, bottom: 612 });
     const gone = visiblePart({ left: 2000, top: 2000, right: 2100, bottom: 2100 }, area);
     expect(gone.right).toBeGreaterThanOrEqual(gone.left);
+  });
+});
+
+describe('Compact More menu', () => {
+  it('avoids covering the selected handwriting even near the header', () => {
+    const p = placeMoreMenu({left:500,right:760,top:130,bottom:440},
+      {left:472,right:788,top:72,bottom:120},{width:300,height:112},area);
+    expect(p.left).toBeGreaterThan(760);
+    expect(p.left + 300).toBeLessThan(1280);
+  });
+  it('stays within phone edges and below a short selection', () => {
+    const p = placeMoreMenu({left:30,right:350,top:140,bottom:220},
+      {left:10,right:360,top:80,bottom:130},{width:300,height:112},{...area,right:375});
+    expect(p.left).toBeGreaterThanOrEqual(8);
+    expect(p.left + 300).toBeLessThan(375);
+    expect(p.top).toBeGreaterThan(220);
   });
 });
