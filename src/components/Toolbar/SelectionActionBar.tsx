@@ -40,7 +40,7 @@ import {
 import { useWhiteboardStore } from '../../store';
 import { WhiteboardEngine } from '../../engine/WhiteboardEngine';
 import { StrokeStyle, TextObject, TextAlign, TeachingToolObject, YouTubeVideoObject, WebAppObject, VideoObject, CompassObject, PdfObject } from '../../types';
-import { CompassToolbar } from '../../teaching-tools/compass/CompassToolbar';
+import { CompassToolbar, CompassSettings } from '../../teaching-tools/compass/CompassToolbar';
 import { getCombinedBoundingBox } from '../../utils/math.utils';
 import { placeSelectionBar, visiblePart } from './selectionBarPlacement';
 
@@ -89,7 +89,7 @@ export const SelectionActionBar: React.FC = () => {
   // mounted then, so it retires with the selection rather than lingering.
   useEffect(() => () => setAdditiveSelection(false), [setAdditiveSelection]);
 
-  const [activeMenu, setActiveMenu] = useState<'none' | 'color' | 'style' | 'order' | 'ruler' | 'more'>('none');
+  const [activeMenu, setActiveMenu] = useState<'none' | 'color' | 'style' | 'order' | 'ruler' | 'compass' | 'more'>('none');
 
   // The menu sits beside what is selected, not in a fixed spot, so on a large board the hand
   // does not have to travel. It stays inside the canvas between the header and bottom toolbar.
@@ -260,6 +260,9 @@ export const SelectionActionBar: React.FC = () => {
         style={panel.side === 'above' ? { left: panel.left, bottom: '100%' } : { left: panel.left, top: '100%', paddingTop: 12 }}
       >
       {/* Floating Submenus */}
+      {activeMenu === 'compass' && selectedCompassObj && <CompassSettings
+        key={selectedCompassObj.id + ':' + selectedCompassObj.updatedAt}
+        compass={selectedCompassObj} close={() => setActiveMenu('none')} />}
       {activeMenu === 'ruler' && selectedGuideObj && (
         <div
           className="mb-3 p-4 bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-2xl shadow-2xl ring-1 ring-white/10 w-64 max-h-[50dvh] overflow-y-auto animate-scale-up space-y-3 text-slate-200 text-sm font-medium"
@@ -891,7 +894,8 @@ export const SelectionActionBar: React.FC = () => {
 
         {/* Compass specific toolbar */}
         {isSingleCompassSelected && selectedCompassObj && (
-          <CompassToolbar compass={selectedCompassObj} />
+          <CompassToolbar compass={selectedCompassObj} open={activeMenu === 'compass'}
+            toggle={() => setActiveMenu(activeMenu === 'compass' ? 'none' : 'compass')} />
         )}
 
         {/* Duplicate: the common one stays on the bar; Cut, Copy, Group, Lock and the rest are under More */}

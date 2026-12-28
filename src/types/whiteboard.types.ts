@@ -290,6 +290,9 @@ export interface CompassObject extends BaseWhiteboardObject {
   centerY: number;
   radius: number;
   angle: number;
+  pivotLocked?: boolean;
+  pixelsPerCm?: number;
+  sweep?: number;
   needleAngle?: number;
   pencilAngle?: number;
 }

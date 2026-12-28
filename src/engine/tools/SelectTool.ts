@@ -8,7 +8,7 @@ import {
 import { HitTest } from '../HitTest';
 import { TransformObjectsCommand } from '../commands/TransformObjectsCommand';
 import type { WhiteboardEngine } from '../WhiteboardEngine';
-import { CompassInteraction } from '../../teaching-tools/compass/CompassInteraction';
+import { CompassInteraction, withRadius, hitsRound } from '../../teaching-tools/compass/CompassInteraction';
 import { CompassObject } from '../../types';
 import { GroupManager } from '../../objects/GroupManager';
 
@@ -56,6 +56,9 @@ export class SelectTool implements ITool {
          handle = HitTest.hitTestHandle(worldPoint, box, zoom, e.pointerType === 'touch' ? 26 : 12);
       }
 
+      const one = selectedObjects.length === 1 ? selectedObjects[0] : null;
+      if (handle === 'body' && one && (one.type === 'compass' || one.type === 'circle' || one.type === 'arc') &&
+        !hitsRound(worldPoint, one, (e.pointerType === 'touch' ? 22 : 8) / zoom)) handle = null;
       if (handle) {
         const anyLocked = selectedObjects.some(obj => obj.locked);
         if (anyLocked) {
@@ -163,8 +166,10 @@ export class SelectTool implements ITool {
         this.activeHandle = null;
         this.initialObjectSnapshots = [];
       } else {
-        this.dragMode = 'moving';
-        this.activeHandle = 'body';
+        const custom = activeSelection.length === 1 && hitObj.type === 'compass'
+          ? CompassInteraction.hitTestCompass(worldPoint, hitObj, zoom) : null;
+        this.dragMode = custom ? 'compass-drag' : 'moving';
+        this.activeHandle = custom ?? 'body';
         this.initialBoundingBox = getCombinedBoundingBox(activeSelection, 4 / zoom, engine.getObjects());
         // Snapshot all descendants so children move/scale with the group
         const allAffected = GroupManager.getAllAffectedObjects(
@@ -230,28 +235,28 @@ export class SelectTool implements ITool {
        const dy = worldPoint.y - this.startPoint.y;
        
        const compassSnapshot = this.initialObjectSnapshots[0] as CompassObject;
-       const newCompass = { ...compassSnapshot };
+       let newCompass = { ...compassSnapshot };
        
        if (this.activeHandle === 'compass-needle') {
-          // Move the entire compass
+          if (compassSnapshot.pivotLocked) return;
           newCompass.centerX = compassSnapshot.centerX + dx;
           newCompass.centerY = compassSnapshot.centerY + dy;
           newCompass.x = compassSnapshot.x + dx;
           newCompass.y = compassSnapshot.y + dy;
        } else if (this.activeHandle === 'compass-pencil') {
-          // Adjust radius
-          const newRadius = Math.sqrt(Math.pow(worldPoint.x - compassSnapshot.centerX, 2) + Math.pow(worldPoint.y - compassSnapshot.centerY, 2));
-          newCompass.radius = Math.max(20, newRadius); // Minimum radius
-          
-          // Optionally, also update the angle so it follows the pointer exactly
-          newCompass.angle = Math.atan2(worldPoint.y - compassSnapshot.centerY, worldPoint.x - compassSnapshot.centerX);
+         const x = Math.cos(compassSnapshot.angle) * compassSnapshot.radius + dx;
+         const y = Math.sin(compassSnapshot.angle) * compassSnapshot.radius + dy;
+         newCompass = withRadius(newCompass, Math.max(2, Math.hypot(x, y)));
+         newCompass.angle = Math.atan2(y, x);
        } else if (this.activeHandle === 'compass-body') {
-          // Rotate compass
-          newCompass.angle = Math.atan2(worldPoint.y - compassSnapshot.centerY, worldPoint.x - compassSnapshot.centerX);
+         const { centerX, centerY } = compassSnapshot;
+         const start = Math.atan2(this.startPoint.y - centerY, this.startPoint.x - centerX);
+         newCompass.angle += Math.atan2(worldPoint.y - centerY, worldPoint.x - centerX) - start;
        }
 
        engine.updateObjectsSilently([newCompass]);
        
+       engine.getRenderer().setCompassReadout?.(newCompass);
        // Clear selection box so it doesn't look weird while manipulating handles, or update it
        engine.getRenderer().setSelectionBox(null, null); 
        return;
@@ -262,6 +267,7 @@ export class SelectTool implements ITool {
       const dy = worldPoint.y - this.startPoint.y;
 
       const updatedObjects = this.initialObjectSnapshots.map((obj) => {
+        if (obj.type === 'compass' && obj.pivotLocked) return obj;
         if (obj.type === 'shape' || obj.type === 'text' || obj.type === 'image' || obj.type === 'youtubeVideo' || obj.type === 'webApp' || obj.type === 'video' || obj.type === 'audio' || obj.type === 'image-audio' || obj.type === 'pdf' || obj.type === 'teaching-tool' || obj.type === 'compass' || obj.type === 'circle' || obj.type === 'arc') {
           const newObj = { ...obj } as any;
           newObj.x = obj.x + dx;
@@ -322,6 +328,8 @@ export class SelectTool implements ITool {
             updatedAt: Date.now(),
           };
         }
+        if (obj.type === 'compass') return { ...obj, angle: obj.angle + dAngle };
+        if (obj.type === 'arc') return { ...obj, startAngle: obj.startAngle + dAngle, endAngle: obj.endAngle + dAngle };
         if (obj.type === 'group') return obj;
         const newObj = { ...obj } as any;
         newObj.rotation = (obj.rotation || 0) + dAngle;
@@ -361,6 +369,18 @@ export class SelectTool implements ITool {
       const originY = handle.includes('n') ? initialBox.maxY : initialBox.minY;
 
       const updatedObjects = this.initialObjectSnapshots.map((obj) => {
+        if (obj.type === 'compass' || obj.type === 'circle' || obj.type === 'arc') {
+          // Keep single constructions concentric, including when using a side handle.
+          if (this.initialObjectSnapshots.length === 1) {
+            const horizontal = handle.includes('e') ? dx : handle.includes('w') ? -dx : 0;
+            const vertical = handle.includes('s') ? dy : handle.includes('n') ? -dy : 0;
+            const change = Math.abs(horizontal) >= Math.abs(vertical) ? horizontal : vertical;
+            return withRadius(obj, Math.max(2, obj.radius + change));
+          }
+          if (obj.type === 'compass' && obj.pivotLocked) return obj;
+          return withRadius(obj, obj.radius * Math.min(scaleX, scaleY),
+            originX + (obj.centerX - originX) * scaleX, originY + (obj.centerY - originY) * scaleY);
+        }
         if (obj.type === 'shape' || obj.type === 'text' || obj.type === 'image' || obj.type === 'youtubeVideo' || obj.type === 'webApp' || obj.type === 'video' || obj.type === 'audio' || obj.type === 'image-audio' || obj.type === 'pdf') {
           const newObj = { ...obj } as any;
           const relX = obj.x - originX;
@@ -444,6 +464,7 @@ export class SelectTool implements ITool {
     this.initialBoundingBox = null;
     this.initialObjectSnapshots = [];
 
+    engine.getRenderer().setCompassReadout?.(null);
     // Re-render selection box cleanly
     const zoom = engine.getTransformer().getZoom();
     const box = getCombinedBoundingBox(engine.getSelectedObjects(), 4 / zoom, engine.getObjects());
@@ -456,6 +477,8 @@ export class SelectTool implements ITool {
     _e: PointerEvent,
     engine: WhiteboardEngine
   ): void {
+    if (this.dragMode === 'compass-drag') engine.updateObjectsSilently(this.initialObjectSnapshots);
+    engine.getRenderer().setCompassReadout?.(null);
     this.dragMode = 'idle';
     this.startPoint = null;
     this.activeHandle = null;
@@ -466,6 +489,8 @@ export class SelectTool implements ITool {
   }
 
   public onDeactivate(engine: WhiteboardEngine): void {
+    if (this.dragMode === 'compass-drag') engine.updateObjectsSilently(this.initialObjectSnapshots);
+    engine.getRenderer().setCompassReadout?.(null);
     this.dragMode = 'idle';
     this.startPoint = null;
     this.activeHandle = null;

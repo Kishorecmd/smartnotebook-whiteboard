@@ -120,6 +120,11 @@ export function getObjectBoundingBox(obj: WhiteboardObject, padding: number = 0)
       height: Math.max(0, maxY - minY),
     };
   }
+  if (obj.type === 'compass' || obj.type === 'circle' || obj.type === 'arc') {
+    const r = obj.radius + padding;
+    return { minX: obj.centerX - r, minY: obj.centerY - r, maxX: obj.centerX + r,
+      maxY: obj.centerY + r, width: 2 * r, height: 2 * r };
+  }
   if (
     obj.type === 'text' ||
     obj.type === 'audio' ||
@@ -127,10 +132,7 @@ export function getObjectBoundingBox(obj: WhiteboardObject, padding: number = 0)
     obj.type === 'pdf' ||
     obj.type === 'image' ||
     obj.type === 'youtubeVideo' ||
-    obj.type === 'video' ||
-    obj.type === 'circle' ||
-    obj.type === 'arc' ||
-    obj.type === 'compass'
+    obj.type === 'video'
   ) {
     const minX = obj.x - padding;
     const minY = obj.y - padding;
