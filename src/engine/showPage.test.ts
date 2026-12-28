@@ -13,7 +13,7 @@ function board(objects: object[] = [{ id: 'a', type: 'shape', x: 32, y: 14, widt
   const transformer = new CoordinateTransformer();
   const engine = Object.assign(Object.create(WhiteboardEngine.prototype), {
     transformer, objects, callbacks: {}, updateSelectionVisuals: () => {},
-    renderer: { requestRender: () => {}, resize: () => {} },
+    renderer: { requestRender: () => {}, resize: () => {}, dropSmudge() {}, cancelFills: () => {} },
     canvasElement: { getBoundingClientRect: () => ({ ...screen, top: 0 }) },
   }) as InstanceType<typeof WhiteboardEngine>;
   const edges = () => { const { zoom, panX, panY } = transformer.getTransform(); return { zoom, left: panX, top: panY, right: panX + 1280 * zoom, bottom: panY + 720 * zoom }; };

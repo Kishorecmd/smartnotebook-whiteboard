@@ -1,5 +1,6 @@
 import { PenPreset, PenGroup } from './PenPreset';
 import { BUILT_IN_PENS } from './presets';
+import { ART_PENS } from '../../art/brushes';
 
 /**
  * The single place pens are looked up. Adding a pen later -- including a
@@ -31,8 +32,9 @@ export class PenRegistry {
     return found || this.pens.get('fine') || this.getAll()[0];
   }
 
+  /** The pens the usual pen picker offers. Art Studio's brushes are left to Art Studio. */
   public static getAll(): PenPreset[] {
-    return this.order.map((id) => this.pens.get(id)!).filter(Boolean);
+    return this.order.map((id) => this.pens.get(id)!).filter((pen) => pen && pen.group !== 'art');
   }
 
   public static getByGroup(group: PenGroup): PenPreset[] {
@@ -54,3 +56,4 @@ export class PenRegistry {
 }
 
 PenRegistry.registerAll(BUILT_IN_PENS);
+PenRegistry.registerAll(ART_PENS);

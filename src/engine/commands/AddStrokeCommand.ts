@@ -1,6 +1,7 @@
 import { ICommand, FreehandStroke, WhiteboardObject } from '../../types';
 import { generateId } from '../../utils';
 import { nextZIndex } from './zIndex';
+import { insertInLayer } from '../../art/layers';
 
 export class AddStrokeCommand implements ICommand {
   public readonly id: string;
@@ -24,7 +25,7 @@ export class AddStrokeCommand implements ICommand {
 
   public execute(): void {
     const list = this.objectsRef();
-    this.setObjectsRef([...list, this.stroke]);
+    this.setObjectsRef(this.stroke.artLayer ? insertInLayer(list, this.stroke) : [...list, this.stroke]);
   }
 
   public undo(): void {

@@ -39,8 +39,8 @@ const backgroundNames = { meadow: 'Quiet meadow', sunrise: 'Golden hour', lavend
 const uid = () => crypto.randomUUID();
 const load = (): Workspace => { try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? parseWorkspace(raw) : initialWorkspace(); } catch { return initialWorkspace(); } };
 
-type Props = { onWhiteboard: () => void };
-export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
+type Props = { onWhiteboard: () => void; onArtStudio: () => void };
+export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard, onArtStudio }) => {
   const [workspace, setWorkspace] = useState(load);
   const [home, setHome] = useState(true);
   const [connection, setConnection] = useState(false);
@@ -112,6 +112,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard }) => {
   const navigate = (target: RailTarget) => {
     if (target === 'home') setHome(true);
     else if (target === 'board') onWhiteboard();
+    else if (target === 'art') onArtStudio();
     else if (target === 'screens') { if (home) setHome(false); else setPanel(panel === 'screens' ? 'none' : 'screens'); }
     else if (target === 'attendance') { if (attendanceReady) setTaking(true); }
     else if (target === 'library') openInWhiteboard('library');
