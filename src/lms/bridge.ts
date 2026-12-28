@@ -13,6 +13,12 @@
  *   whiteboard → LMS  { channel: 'jaihind-whiteboard', type: 'save', requestId, package, pages }
  *   LMS → whiteboard  { channel: 'jaihind-lms', type: 'saved', requestId, ok, message? }
  *   whiteboard → LMS  { channel: 'jaihind-whiteboard', type: 'exit' }   (teach mode: the lesson is over)
+ *   whiteboard → LMS  { channel: 'jaihind-whiteboard', type: 'page', page, pages }   (1-based; the page now showing)
+ *   whiteboard → LMS  { channel: 'jaihind-whiteboard', type: 'draft', package }      (edit mode, only if the LMS keeps drafts)
+ *
+ * `load` may also carry: page (1-based page to open at), drafts (this LMS keeps unsaved
+ * work for recovery) and unsaved (the package is such recovered work, not the saved lesson).
+ * Either side may be the older version: unknown messages and fields are ignored.
  *
  * `/?lms=lesson&id=N` is different: no LMS frame. The classroom's Lessons panel opens
  * it, and the board comes from this site's classroom server (src/lms/classroomLessons.ts).
@@ -25,16 +31,23 @@
 export type LmsMode = 'view' | 'edit' | 'teach' | 'lesson';
 
 export type LmsInboundMessage =
-  | { channel: 'jaihind-lms'; type: 'load'; title: string; package: string | null }
+  | { channel: 'jaihind-lms'; type: 'load'; title: string; package: string | null; page?: number; drafts?: boolean; unsaved?: boolean }
   | { channel: 'jaihind-lms'; type: 'saved'; requestId: string; ok: boolean; message?: string };
 
 export type LmsOutboundMessage =
   | { type: 'ready'; mode: LmsMode }
   | { type: 'dirty'; dirty: boolean }
   | { type: 'save'; requestId: string; package: string; pages: number }
+  | { type: 'page'; page: number; pages: number }
+  | { type: 'draft'; package: string }
   | { type: 'exit' };
 
 const DEFAULT_LMS_ORIGINS = ['https://lms.jaihind.school'];
+
+/** The page to open at, as an index: the page asked for if the board has it, else the first. */
+export function startIndex(page: unknown, pages: number): number {
+  return Number.isInteger(page) && (page as number) >= 1 && (page as number) <= pages ? (page as number) - 1 : 0;
+}
 
 /** The school LMS home page, for opening lessons from the classroom. */
 export function lmsHomeUrl(): string {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eraser, FolderOpen, Hand, Highlighter, LibraryBig, Loader2, LogOut, PenTool, Play, RotateCcw, Sparkles, Target, UploadCloud } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eraser, FolderOpen, Hand, Highlighter, LibraryBig, Loader2, LogOut, PenTool, Play, RotateCcw, Maximize2, Sparkles, Target, Undo2, UploadCloud, ZoomIn, ZoomOut } from 'lucide-react';
 import { lessonIdFromLocation, lessonMessage, lmsBoard, saveLessonBoard } from './classroomLessons';
 import {
   WhiteboardCanvas,
@@ -24,8 +24,12 @@ import { useWhiteboardStore } from '../store';
 import { FileService } from '../services';
 import { createDefaultDocument } from '../models';
 import { ResponsiveLayoutManager } from '../core/responsive';
-import { listenToLms, postToLms, type LmsMode } from './bridge';
+import { listenToLms, postToLms, startIndex, type LmsMode } from './bridge';
 import '../whiteboard.css';
+
+/** Unsaved work is offered to the LMS this long after the last change, and not more often than the gap. */
+const DRAFT_DELAY_MS = 4_000;
+const DRAFT_GAP_MS = 15_000;
 
 type LoadState = { status: 'waiting' } | { status: 'ready' } | { status: 'error'; message: string };
 type SaveState = { status: 'idle' } | { status: 'saving' } | { status: 'saved' } | { status: 'error'; message: string };
@@ -33,7 +37,7 @@ type SaveState = { status: 'idle' } | { status: 'saving' } | { status: 'saved' }
 type Ask = null | 'save' | 'leave' | 'conflict';
 
 const ViewerToolbar: React.FC<{ onReset: () => void; onPageChange: () => void }> = ({ onReset, onPageChange }) => {
-  const { toolSettings, setTool, activePageIndex, document, setActivePageIndex } = useWhiteboardStore();
+  const { toolSettings, setTool, activePageIndex, document, setActivePageIndex, undo, history, zoomIn, zoomOut, zoomToFit } = useWhiteboardStore();
   const total = document.pages.length;
   const goTo = (index: number) => { setActivePageIndex(index); onPageChange(); };
   return (
@@ -50,6 +54,12 @@ const ViewerToolbar: React.FC<{ onReset: () => void; onPageChange: () => void }>
         <ToolButton icon={<Highlighter className="w-5 h-5" />} label="Marker" isActive={toolSettings.tool === 'marker'} onClick={() => setTool('marker')} />
         <ToolButton icon={<Eraser className="w-5 h-5" />} label="Eraser" isActive={toolSettings.tool === 'eraser'} onClick={() => setTool('eraser')} />
       </div>
+      <div className="lms-viewer-group">
+        <button type="button" aria-label="Undo" title="Undo" disabled={!history.canUndo} onClick={undo}><Undo2 size={20} /></button>
+        <button type="button" className="lms-viewer-zoom" aria-label="Zoom out" title="Zoom out" onClick={zoomOut}><ZoomOut size={20} /></button>
+        <button type="button" className="lms-viewer-zoom" aria-label="Show the whole page" title="Show the whole page" onClick={zoomToFit}><Maximize2 size={18} /></button>
+        <button type="button" className="lms-viewer-zoom" aria-label="Zoom in" title="Zoom in" onClick={zoomIn}><ZoomIn size={20} /></button>
+      </div>
       <button type="button" className="lms-viewer-reset" onClick={onReset} title="Remove your notes and show the lesson as the teacher made it"><RotateCcw size={16} /><span>Reset</span></button>
     </div>
   );
@@ -64,15 +74,18 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
   const [fitRequest, setFitRequest] = useState(0);
   const original = useRef<{ title: string; package: string | null } | null>(null);
   const pendingSave = useRef<string | null>(null);
+  // The LMS keeps unsaved work for recovery; older versions of it do not.
+  const keepsDrafts = useRef(false);
   // Lesson mode: the LMS board version this copy was opened at, sent back with Save to lesson.
   const version = useRef(0);
   const [ask, setAsk] = useState<Ask>(null);
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
 
-  const open = useCallback(async (lessonTitle: string, pkg: string | null) => {
+  const open = useCallback(async (lessonTitle: string, pkg: string | null, page?: number, unsaved = false) => {
     try {
       const board = pkg ? await FileService.fromPortableJSON(pkg) : createDefaultDocument(lessonTitle || 'Lesson whiteboard');
-      useWhiteboardStore.getState().setDocument({ ...board, activePageIndex: 0 });
+      useWhiteboardStore.getState().setDocument({ ...board, activePageIndex: startIndex(page, board.pages.length) });
+      if (unsaved) useWhiteboardStore.setState({ isDirty: true });
       if (mode === 'view') {
         useWhiteboardStore.getState().setTool('pan');
         setFitRequest((count) => count + 1);
@@ -125,7 +138,8 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
       if (message.type === 'load') {
         original.current = { title: message.title, package: message.package };
         setTitle(message.title);
-        void open(message.title, message.package);
+        keepsDrafts.current = message.drafts === true;
+        void open(message.title, message.package, message.page, message.unsaved === true);
       } else if (message.requestId === pendingSave.current) {
         pendingSave.current = null;
         if (message.ok) {
@@ -144,6 +158,41 @@ const LmsWhiteboard: React.FC<{ mode: LmsMode }> = ({ mode }) => {
     if (mode === 'edit') postToLms({ type: 'dirty', dirty: isDirty });
     if (isDirty) setSave((current) => current.status === 'saved' ? { status: 'idle' } : current);
   }, [isDirty, mode]);
+
+  // Tell the LMS which page is showing, so the lesson can carry on from it.
+  const { activePageIndex } = useWhiteboardStore();
+  const pageCount = doc.pages.length;
+  useEffect(() => {
+    if (mode !== 'lesson' && load.status === 'ready') postToLms({ type: 'page', page: activePageIndex + 1, pages: pageCount });
+  }, [mode, load.status, activePageIndex, pageCount]);
+
+  // Preparing a lesson: hand unsaved work to the LMS, so a closed tab or a flat battery does not lose it.
+  useEffect(() => {
+    if (mode !== 'edit' || load.status !== 'ready') return;
+    let timer = 0;
+    let sentAt = 0;
+    let sending = false;
+    const send = async () => {
+      window.clearTimeout(timer);
+      timer = 0;
+      const state = useWhiteboardStore.getState();
+      if (!state.isDirty || !keepsDrafts.current) return;
+      // While a save is on its way this copy may already be the saved lesson: look again shortly.
+      if (sending || pendingSave.current) { later(); return; }
+      sending = true;
+      try {
+        const pkg = await FileService.toPortableJSON({ ...state.document, activePageIndex: state.activePageIndex });
+        // Saved to the lesson while it was being packed: there is nothing unsaved to keep.
+        if (useWhiteboardStore.getState().isDirty) postToLms({ type: 'draft', package: pkg });
+        sentAt = Date.now();
+      } catch { /* The board is still open here; the next change tries again. */ } finally { sending = false; }
+    };
+    const later = () => { if (!timer) timer = window.setTimeout(send, Math.max(DRAFT_DELAY_MS, sentAt + DRAFT_GAP_MS - Date.now())); };
+    const stop = useWhiteboardStore.subscribe((state, previous) => { if (state.isDirty && state.document !== previous.document) later(); });
+    const onHide = () => { if (window.document.visibilityState === 'hidden' && timer) void send(); };
+    window.document.addEventListener('visibilitychange', onHide);
+    return () => { window.clearTimeout(timer); stop(); window.document.removeEventListener('visibilitychange', onHide); };
+  }, [mode, load.status]);
 
   useEffect(() => {
     if (mode !== 'view' || load.status !== 'ready' || fitRequest === 0) return;

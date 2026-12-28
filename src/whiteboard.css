@@ -142,13 +142,13 @@
 .lms-save-button:disabled { opacity:.65; cursor:wait; }
 .lms-viewer-toolbar { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:40; display:flex; align-items:center; gap:10px; max-width:calc(100vw - 24px); padding:7px; border:1px solid #dce5d7; border-radius:16px; background:#f8faf5f2; box-shadow:0 10px 30px #1d2b1a26; backdrop-filter:blur(14px); font-family:Inter,'Segoe UI',sans-serif; }
 .lms-viewer-group { display:flex; align-items:center; gap:4px; padding:3px; border-radius:11px; background:#e9f0e4; }
-.lms-viewer-group>button { display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:9px; color:#30452c; background:transparent; cursor:pointer; }
+.lms-viewer-group>button { display:grid; place-items:center; width:48px; height:48px; border:0; border-radius:9px; color:#30452c; background:transparent; cursor:pointer; }
 .lms-viewer-group>button:disabled { opacity:.35; cursor:default; }
 .lms-viewer-group>button:not(:disabled):hover { background:#dbe7d3; }
-.lms-viewer-group>span { min-width:54px; color:#30452c; font-size:13px; font-weight:600; text-align:center; }
-.lms-viewer-reset { display:flex; align-items:center; gap:6px; height:44px; padding:0 12px; border:0; border-radius:11px; color:#55704f; background:transparent; font-size:12px; font-weight:600; cursor:pointer; }
+.lms-viewer-group>span { min-width:54px; color:#30452c; font-size:16px; font-weight:600; text-align:center; }
+.lms-viewer-reset { display:flex; align-items:center; gap:6px; min-width:48px; height:48px; padding:0 12px; border:0; border-radius:11px; color:#55704f; background:transparent; font-size:12px; font-weight:600; cursor:pointer; }
 .lms-viewer-reset:hover { background:#e5eddd; }
-@media(max-width:560px){ .lms-viewer-toolbar{bottom:10px;gap:5px;padding:5px;width:max-content;flex-wrap:wrap;justify-content:center} .lms-viewer-reset{height:38px} .lms-viewer-reset span{display:none} .lms-viewer-group>span{min-width:44px} }
+@media(max-width:560px){ .lms-viewer-toolbar{bottom:10px;gap:5px;padding:5px;width:max-content;flex-wrap:wrap;justify-content:center} .lms-viewer-reset{justify-content:center} .lms-viewer-reset span{display:none} .lms-viewer-group>.lms-viewer-zoom{display:none} .lms-viewer-group:nth-child(2){order:3} .lms-viewer-group>span{min-width:44px} }
 
 /* Board-sized screens (wide but short, like a 4K panel seen as 1280×688): slimmer chrome for more writing room.
    Header 76→64, toolbar strip 78→64, tools 58→50, tighter gaps. Phones and tall screens keep the roomier sizes. */
