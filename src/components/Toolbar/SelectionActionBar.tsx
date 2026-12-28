@@ -136,7 +136,12 @@ export const SelectionActionBar: React.FC = () => {
       } else if (panelBox) {
         const centre = next.left + size.width / 2;
         const left = Math.min(Math.max(centre - panelBox.width / 2, 8), Math.max(8, window.innerWidth - panelBox.width - 8));
-        const side = next.top - 12 - panelBox.height >= area.top + 8 ? 'above' : 'below';
+        const above = next.top - area.top - 24;
+        const below = area.bottom - next.top - size.height - 24;
+        const side = above >= panelBox.height || (activeMenu === 'compass' && above > below) ? 'above' : 'below';
+        if (activeMenu === 'compass') {
+          panelRef.current?.style.setProperty('--panel-space', Math.max(90, side === 'above' ? above : below) + 'px');
+        }
         setPanel((previous) => (previous.side === side && previous.left === Math.round(left - next.left) ? previous : { side, left: Math.round(left - next.left) }));
       }
     };
