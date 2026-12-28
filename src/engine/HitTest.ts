@@ -1,4 +1,5 @@
 import { hitsRound } from '../teaching-tools/compass/CompassInteraction';
+import { isPaintFill } from '../art/layers';
 import { Point, FreehandStroke, ShapeObject, TextObject, ImageObject, WhiteboardObject, BoundingBox, HandleType } from '../types';
 import { isRectangularMedia } from '../media/MediaObject';
 import {
@@ -210,6 +211,9 @@ export class HitTest {
     return pointInBox(localPt, box);
   }
 
+  /** Whether poured colour has paint at a point. The renderer answers, since it holds the picture. */
+  public static paintedAt: (fill: ImageObject, point: Point) => boolean = () => false;
+
   /**
    * Tests if a world point intersects an image object.
    */
@@ -219,6 +223,8 @@ export class HitTest {
     tolerance: number = 8
   ): boolean {
     if (!imageObj.visible) return false;
+    // Poured colour is a picture that is clear outside its shape; only the painted part can be touched.
+    if (isPaintFill(imageObj)) return this.paintedAt(imageObj, point);
 
     const cx = imageObj.x + imageObj.width / 2;
     const cy = imageObj.y + imageObj.height / 2;
@@ -412,14 +418,20 @@ export class HitTest {
     for (const segment of subSegments) {
       if (segment.length > 0) {
         resultingStrokes.push(
-          createStrokeObject({
-            tool: stroke.tool,
-            points: segment,
-            color: stroke.color,
-            width: stroke.width,
-            opacity: stroke.opacity,
-            zIndex: stroke.zIndex,
-          })
+          {
+            ...createStrokeObject({
+              tool: stroke.tool,
+              points: segment,
+              color: stroke.color,
+              width: stroke.width,
+              opacity: stroke.opacity,
+              zIndex: stroke.zIndex,
+            }),
+            // What is left of a crayon line still looks like crayon, and stays on its layer.
+            penId: stroke.penId,
+            penSettings: stroke.penSettings,
+            artLayer: stroke.artLayer,
+          }
         );
       }
     }

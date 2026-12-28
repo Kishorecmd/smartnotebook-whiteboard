@@ -50,6 +50,11 @@ export class InputRouter {
   public getCurrentState(): GestureState { return this.stateMachine.getState(); }
   public getPointerAction(pointerId: number): PointerAction | undefined { return this.routes.get(pointerId)?.action; }
 
+  /** In Art Studio children share the board, some with a pen and some with a finger, so a pen does not retire fingers. */
+  private fingerPaints(): boolean {
+    return this.getSettings().fingerDraw === 'auto' && Boolean(this.engine.getToolSettings().art);
+  }
+
   /** Deterministically maps a physical input sample without changing the global toolbar tool. */
   public route(pointer: PointerState, event: PointerEvent): PointerRoute {
     if (pointer.classification === 'STYLUS') {
@@ -77,7 +82,7 @@ export class InputRouter {
       }
       // Stylus-less hardware has no other way to reach a drawing tool. Select
       // still selects, and a second finger still promotes to pan/zoom.
-      if (selectedTool !== 'select' && shouldFingerDraw(this.getSettings())) {
+      if (selectedTool !== 'select' && (shouldFingerDraw(this.getSettings()) || this.fingerPaints())) {
         const tool = this.engine.getActiveTool();
         if (tool) return { action: 'DRAW', tool, started: false };
       }

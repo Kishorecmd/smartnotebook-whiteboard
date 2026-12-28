@@ -13,6 +13,11 @@ export class EyedropperTool implements ITool {
     _e: PointerEvent,
     engine: WhiteboardEngine
   ): void {
+    if (engine.getToolSettings().art) {
+      const colour = engine.getRenderer().sampleColorAt(worldPoint);
+      if (colour) useWhiteboardStore.getState().takeArtColour(colour);
+      return;
+    }
     const zoom = engine.getTransformer().getTransform().zoom;
     const tolerance = 10 / zoom; // Adjust tolerance based on zoom
 

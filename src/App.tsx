@@ -24,6 +24,7 @@ import {
   AssessmentModal,
   StudentResponseView,
 } from './components';
+import { ArtStudio } from './art/ArtStudio';
 import { TeachingToolsPanel, TeachingToolsOverlay, initializeTeachingTools } from './teaching-tools';
 import { useWhiteboardStore } from './store';
 import { StorageService } from './services';
@@ -43,7 +44,7 @@ const WhiteboardApp: React.FC = () => {
     setClassroomMode(classroom);
     try { localStorage.setItem('jhw_workspace_mode', classroom ? 'classroom' : 'whiteboard'); } catch { /* The workspace can still be used without preferences. */ }
   };
-  const { setDocument, isDirty, isPresenterMode, setPresenterMode, childFriendlyMode, setResponsiveState, showToast } = useWhiteboardStore();
+  const { setDocument, isDirty, isPresenterMode, setPresenterMode, childFriendlyMode, setResponsiveState, showToast, artOpen } = useWhiteboardStore();
 
   useEffect(() => {
     const openClassroom = async () => {
@@ -136,7 +137,8 @@ const WhiteboardApp: React.FC = () => {
     });
   }, [classroomMode]);
 
-  if (classroomMode) return <ClassroomWorkspace onWhiteboard={() => switchWorkspace(false)} />;
+  if (classroomMode) return <ClassroomWorkspace onWhiteboard={() => { useWhiteboardStore.getState().closeArtStudio(); switchWorkspace(false); }}
+    onArtStudio={() => { switchWorkspace(false); useWhiteboardStore.getState().openArtStudio(); }} />;
 
   return (
     <div className="wb-workspace relative w-screen h-screen overflow-hidden bg-slate-950 flex flex-col select-none touch-none">
@@ -150,7 +152,9 @@ const WhiteboardApp: React.FC = () => {
         {/* Floating Controls Layer */}
         {!isPresenterMode ? (
           <>
-            {childFriendlyMode ? (
+            {artOpen ? (
+              <ArtStudio />
+            ) : childFriendlyMode ? (
               <ChildFriendlyToolbar />
             ) : (
               <BottomDock />

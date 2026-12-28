@@ -1,6 +1,7 @@
 import { ICommand, WhiteboardObject } from '../../types';
 import { generateId } from '../../utils';
 import { nextZIndex } from './zIndex';
+import { insertInLayer } from '../../art/layers';
 
 export class AddObjectCommand implements ICommand {
   public readonly id: string;
@@ -25,7 +26,7 @@ export class AddObjectCommand implements ICommand {
 
   public execute(): void {
     const list = this.objectsRef();
-    this.setObjectsRef([...list, this.object]);
+    this.setObjectsRef(this.object.artLayer ? insertInLayer(list, this.object) : [...list, this.object]);
   }
 
   public undo(): void {

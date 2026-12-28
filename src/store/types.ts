@@ -13,6 +13,8 @@ import {
   TextAlign,
   ImageObject,
   RecoveryCheckpoint,
+  ArtLayer,
+  EraserMode,
 } from '../types';
 import type { WhiteboardEngine } from '../engine';
 import { StylePatch } from '../engine/commands/ChangeStyleCommand';
@@ -228,6 +230,35 @@ export interface UiSlice {
   dismissToast: () => void;
 }
 
+export type ArtTool = 'pencil' | 'crayon' | 'brush' | 'fill' | 'eraser' | 'shape' | 'eyedropper' | 'select';
+export type SizedArtTool = 'pencil' | 'crayon' | 'brush' | 'eraser' | 'shape';
+
+/** What Art Studio remembers on this device. */
+export interface ArtPreferences {
+  /** The pencil and shapes draw in one colour; crayon, brush and paint bucket share another. */
+  line: string;
+  paint: string;
+  sizes: Record<SizedArtTool, number>;
+  eraserMode: EraserMode;
+  recent: string[];
+}
+
+export interface ArtSlice {
+  artOpen: boolean;
+  artPreferences: ArtPreferences;
+  /** The tool to go back to once a colour has been picked from the page. */
+  artReturnTool: ArtTool;
+  openArtStudio: () => void;
+  closeArtStudio: () => void;
+  chooseArtTool: (tool: ArtTool) => void;
+  setArtColour: (colour: string) => void;
+  /** A colour taken from the page or a picture: use it and go back to the tool in hand. */
+  takeArtColour: (colour: string) => void;
+  setArtSize: (size: number) => void;
+  setArtEraser: (eraser: { mode?: EraserMode; target?: 'all' | ArtLayer }) => void;
+  setArtLayer: (layer: ArtLayer) => void;
+}
+
 export interface ResponsiveSlice {
   responsiveState: ResponsiveState;
   setResponsiveState: (state: ResponsiveState) => void;
@@ -242,6 +273,7 @@ export type WhiteboardStoreState = EngineSlice &
   HandwritingSlice &
   PdfSlice &
   UiSlice &
+  ArtSlice &
   ResponsiveSlice;
 
 /**

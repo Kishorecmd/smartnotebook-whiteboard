@@ -9,6 +9,7 @@ import { createSelectionSlice } from './slices/selectionSlice';
 import { createHandwritingSlice } from './slices/handwritingSlice';
 import { createPdfSlice } from './slices/pdfSlice';
 import { createUiSlice } from './slices/uiSlice';
+import { createArtSlice } from './slices/artSlice';
 import { createResponsiveSlice } from './slices/responsiveSlice';
 
 /**
@@ -26,5 +27,6 @@ export const useWhiteboardStore = create<WhiteboardStoreState>()((...args) => ({
   ...createHandwritingSlice(...args),
   ...createPdfSlice(...args),
   ...createUiSlice(...args),
+  ...createArtSlice(...args),
   ...createResponsiveSlice(...args),
 }));

@@ -21,6 +21,7 @@ import {
   Settings2,
   ClipboardCheck,
   LayoutDashboard,
+  Palette,
 } from 'lucide-react';
 import { useWhiteboardStore } from '../../store';
 import { FileImportService, FileService } from '../../services';
@@ -66,6 +67,9 @@ export const HeaderBar: React.FC = () => {
     setChildFriendlyMode,
     showToast,
     responsiveState,
+    artOpen,
+    openArtStudio,
+    closeArtStudio,
   } = useWhiteboardStore();
   const { user, links } = useAccount();
   const inAccount = boardState(doc, user, links) === 'account';
@@ -120,6 +124,7 @@ export const HeaderBar: React.FC = () => {
 
   const present = () => {
     setIsMoreMenuOpen(false);
+    closeArtStudio();
     setPresenterMode(true);
     // iPhones and some TV browsers have no full screen for web pages; presenting still works inside the window.
     document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -270,8 +275,9 @@ export const HeaderBar: React.FC = () => {
         </div> : <button className="wb-document-name" title="Rename document" onClick={() => { setTitleInput(doc.title); setIsEditingTitle(true); }}><span>{doc.title}</span><Edit2 size={12} /></button>}
         <div className="wb-save-status">{renderSaveStatus()}</div>
       </div>
-      {!childFriendlyMode && <QuickInk/>}
+      {!childFriendlyMode && !artOpen && <QuickInk/>}
       <div className="wb-header-actions">
+        <button className="wb-header-button wb-art-link" aria-label="Art Studio" title="Art Studio: draw and colour" aria-pressed={artOpen} onClick={artOpen ? closeArtStudio : openArtStudio}><Palette size={17} /><span>Art Studio</span></button>
         <button className="wb-header-button wb-classroom-link" onClick={() => window.dispatchEvent(new Event('jhw-open-classroom'))}><LayoutDashboard size={16} /><span>Classroom</span></button>
         <button className="wb-header-button wb-templates" aria-label="Lesson templates" title="Lesson templates" onClick={() => openLibrary('templates')}><LibraryBig size={17}/><span>Templates</span></button>
         <button className="wb-header-button wb-boards-link" onClick={() => setSavedDocsModalOpen(true)}><FolderOpen size={16} /><span>My boards</span></button>

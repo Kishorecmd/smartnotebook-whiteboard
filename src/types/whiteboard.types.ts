@@ -30,6 +30,9 @@ export interface BoundingBox {
   height: number;
 }
 
+/** Where a drawing made in Art Studio sits: colour under outlines, corrections on top. */
+export type ArtLayer = 'reference' | 'colour' | 'outline' | 'teacher';
+
 export interface BaseWhiteboardObject {
   id: string;
   type: string;
@@ -44,6 +47,7 @@ export interface BaseWhiteboardObject {
   createdAt: number;
   updatedAt: number;
   parentGroupId?: string;
+  artLayer?: ArtLayer;
 }
 
 export interface FreehandStroke extends BaseWhiteboardObject {
@@ -128,6 +132,8 @@ export interface ImageObject extends BaseWhiteboardObject {
   mimeType: string;
   originalWidth: number;
   originalHeight: number;
+  /** Below 1 for a picture faded for tracing. */
+  opacity?: number;
   crop?: { x: number; y: number; width: number; height: number };
   flipX?: boolean;
   flipY?: boolean;
@@ -337,6 +343,8 @@ export interface ToolSettings {
   autoGrouping?: 'off' | 'words' | 'sentences';
   /** Holding the pen still at the end of a stroke turns it into a neat shape. On unless switched off. */
   holdForShape?: boolean;
+  /** Set only while Art Studio is open: where new drawing goes, and what its eraser may rub out. */
+  art?: { layer: ArtLayer; erase: 'all' | ArtLayer };
   tool: ToolType;
   color: string;
   penWidth: number;

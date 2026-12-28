@@ -4,6 +4,7 @@ import { HitTest } from '../HitTest';
 import { DeleteObjectsCommand } from '../commands/DeleteObjectsCommand';
 import { AreaEraseCommand } from '../commands/AreaEraseCommand';
 import type { WhiteboardEngine } from '../WhiteboardEngine';
+import { canErase, isPaintFill } from '../../art/layers';
 
 export class EraserTool implements ITool {
   public readonly name: string = 'eraser';
@@ -37,6 +38,7 @@ export class EraserTool implements ITool {
     } else {
       this.initialObjectsBeforeDrag = [...engine.getObjects()];
       this.processAreaErase(worldPoint, radius, engine);
+      this.liftFill(worldPoint, engine);
     }
   }
 
@@ -143,7 +145,8 @@ export class EraserTool implements ITool {
 
   private processStrokeErase(worldPoint: Point, radius: number, engine: WhiteboardEngine): void {
     const currentObjects = engine.getObjects();
-    const hits = HitTest.findIntersectingObjects(worldPoint, currentObjects, radius);
+    const { art } = engine.getToolSettings();
+    const hits = HitTest.findIntersectingObjects(worldPoint, currentObjects, radius).filter((hit) => canErase(hit, art));
 
     if (hits.length > 0) {
       let changed = false;
@@ -165,13 +168,29 @@ export class EraserTool implements ITool {
     }
   }
 
+  /**
+   * Poured colour comes off in one tap, as it went on. Rubbing out a line leaves the colour beside it alone, so it
+   * only comes off when the tap landed on nothing else.
+   */
+  private liftFill(worldPoint: Point, engine: WhiteboardEngine): void {
+    const { art } = engine.getToolSettings();
+    const objects = engine.getObjects();
+    if (!art || objects.length !== this.initialObjectsBeforeDrag?.length || objects.some((o, i) => o !== this.initialObjectsBeforeDrag![i])) return;
+    const fills = objects.filter((o) => isPaintFill(o) && canErase(o, art) && HitTest.hitTestObject(worldPoint, o, 0));
+    const top = fills[fills.length - 1];
+    if (top) engine.setObjects(objects.filter((o) => o !== top), false);
+  }
+
   private processAreaErase(worldPoint: Point, radius: number, engine: WhiteboardEngine): void {
     const currentObjects = engine.getObjects();
     let hasChanges = false;
     const nextObjects: WhiteboardObject[] = [];
+    const { art } = engine.getToolSettings();
 
     for (const obj of currentObjects) {
-      if (obj.type === 'stroke') {
+      if (!canErase(obj, art)) {
+        nextObjects.push(obj);
+      } else if (obj.type === 'stroke') {
         if (HitTest.hitTestStroke(worldPoint, obj, radius)) {
           hasChanges = true;
           const subStrokes = HitTest.areaEraseStroke(obj, worldPoint, radius);

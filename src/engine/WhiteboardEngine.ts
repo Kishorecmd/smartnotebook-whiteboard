@@ -39,6 +39,10 @@ import { ReorderObjectsCommand, ReorderAction } from './commands/ReorderObjectsC
 import { ChangeStyleCommand, StylePatch } from './commands/ChangeStyleCommand';
 import { UpdateTextContentCommand } from './commands/UpdateTextContentCommand';
 import { ConvertStrokesToTextCommand } from './commands/ConvertStrokesToTextCommand';
+import { AreaEraseCommand } from './commands/AreaEraseCommand';
+import { ChangeObjectStateCommand } from './commands/ChangeObjectStateCommand';
+import { HitTest } from './HitTest';
+import { insertInLayer, isPaintFill } from '../art/layers';
 import { createTextObject } from '../models';
 import {
   BoundingBox,
@@ -159,6 +163,7 @@ export class WhiteboardEngine {
       overlayCanvas: options.overlayCanvas,
       transformer: this.transformer,
       onFloodFillResult: async (result) => {
+        const { pageTurns } = this;
         const assetId = await AssetManager.addImage(result.blob, 'image/png', { includeInLibrary: false });
         const now = Date.now();
         const imageObject = {
@@ -178,7 +183,11 @@ export class WhiteboardEngine {
           originalHeight: result.originalHeight,
           createdAt: now,
           updatedAt: now,
+          ...(result.art ? { artLayer: 'colour' as const, metadata: { artFill: true } } : {}),
         };
+        // The page may have been turned while the colour was being stored.
+        if (pageTurns !== this.pageTurns) return;
+        if (result.art && this.recolour(imageObject, result.point)) return;
         this.commandManager.execute(new AddObjectCommand(
           imageObject,
           () => this.getObjects(),
@@ -188,6 +197,7 @@ export class WhiteboardEngine {
       },
     });
     this.renderer.setObjects(this.objects);
+    HitTest.paintedAt = (fill, point) => this.renderer.paintedAt(fill, point);
 
     // 3. Register Tools
     this.registerTools();
@@ -476,7 +486,41 @@ export class WhiteboardEngine {
 
   // --- Object Lifecycle & Mutation ---
 
-  public commitHandwritingStroke(stroke: FreehandStroke, source: string, startedAt: number): void {
+  /** Marks a new drawing with the Art Studio layer in use. Outside Art Studio nothing changes. */
+  public onArtLayer<T extends WhiteboardObject>(object: T): T {
+    const layer = this.settings.art?.layer;
+    return layer && !object.artLayer ? { ...object, artLayer: layer } : object;
+  }
+
+  /** Pouring a new colour into the same shape replaces the old paint instead of piling up under it. */
+  private recolour(fill: WhiteboardObject, point: Point): boolean {
+    const near = 4 / this.transformer.getZoom();
+    const old = this.objects.find((object) => isPaintFill(object) && object.visible && !object.rotation
+      && (['x', 'y', 'width', 'height'] as const).every((key) => Math.abs(object[key] - fill[key]) <= near)
+      && HitTest.hitTestObject(point, object, 0));
+    if (!old) return false;
+    const before = this.getObjects();
+    const after = before.map((object) => object === old ? { ...fill, zIndex: old.zIndex } : object);
+    this.commandManager.execute(new AreaEraseCommand(before, after, (objects) => this.setObjects(objects)));
+    return true;
+  }
+
+  /** One undoable change to the state of several objects, such as hiding a layer or locking a picture. */
+  public changeObjects(ids: string[], state: Partial<WhiteboardObject>, name: string): void {
+    if (!ids.length) return;
+    this.commandManager.execute(new ChangeObjectStateCommand(ids, state, name,
+      () => this.getObjects(), (objects) => this.setObjects(objects)));
+  }
+
+  /** Changes an object and moves it to where its layer belongs, in one undoable step. */
+  public placeOnLayer(object: WhiteboardObject, name: string): void {
+    const before = this.getObjects();
+    const after = insertInLayer(before.filter((other) => other.id !== object.id), object);
+    this.commandManager.execute(new AreaEraseCommand(before, after, (objects) => this.setObjects(objects), name));
+  }
+
+  public commitHandwritingStroke(drawn: FreehandStroke, source: string, startedAt: number): void {
+    const stroke = this.onArtLayer(drawn);
     const mode = this.settings.autoGrouping ?? 'words';
     const command = this.handwritingGrouping.command(stroke, source, startedAt, mode,
       () => this.getObjects(), (objects) => this.setObjects(objects));
@@ -487,7 +531,8 @@ export class WhiteboardEngine {
   public addObject(obj: WhiteboardObject): void {
     this.handwritingGrouping.reset();
     const command = new AddObjectCommand(
-      obj,
+      // Pictures and other media keep their own place under the drawing.
+      obj.type === 'stroke' || obj.type === 'shape' ? this.onArtLayer(obj) : obj,
       () => this.getObjects(),
       (objs) => this.setObjects(objs)
     );
@@ -961,6 +1006,8 @@ export class WhiteboardEngine {
 
   /** The size a lesson page was designed at; an ordinary board has none. */
   private pageFrame: BoundingBox | null = null;
+  /** Counts pages shown, so work begun on one page never lands on another. */
+  private pageTurns = 0;
   /** The view the last fit gave, to tell whether the teacher has changed it since. */
   private fitted: ViewportTransform | null = null;
 
@@ -970,6 +1017,8 @@ export class WhiteboardEngine {
    * screen, so a board made on a TV is not an empty page on a phone.
    */
   public showPage(page?: { width?: number; height?: number }): void {
+    this.pageTurns++;
+    this.renderer.cancelFills();
     this.pageFrame = page?.width && page.height
       ? { minX: 0, minY: 0, maxX: page.width, maxY: page.height, width: page.width, height: page.height } : null;
     this.resetZoom();

@@ -182,6 +182,18 @@ describe('InputRouter physical-device routing', () => {
     expect(routerFor(engine, transformer, settings).route(sample('FINGER'), press)).toMatchObject({ action: 'DRAW', tool: shape });
   });
 
+  it('lets a finger draw in Art Studio on a board that has seen a pen, unless finger drawing is off', () => {
+    const pencil = tool('pencil');
+    const { engine, transformer } = engineWith('pencil', { select: tool('select'), pencil });
+    const route = (art: boolean, fingerDraw: 'auto' | 'off') => {
+      Object.assign(engine, { getToolSettings: () => (art ? { art: { layer: 'outline', erase: 'all' } } : {}) });
+      return routerFor(engine, transformer, { ...DEFAULT_INPUT_SETTINGS, fingerDraw, stylusSeen: true }).route(sample('FINGER'), press).action;
+    };
+    expect(route(true, 'auto')).toBe('DRAW');
+    expect(route(true, 'off')).toBe('SELECT');
+    expect(route(false, 'auto')).toBe('SELECT');
+  });
+
   it('promotes a moving palm candidate and starts its pointer-local eraser', () => {
     const palm = tool('palm');
     const transformer = new CoordinateTransformer();

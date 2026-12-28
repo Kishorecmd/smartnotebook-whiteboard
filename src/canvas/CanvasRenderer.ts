@@ -31,7 +31,8 @@ import {
 import { AudioCardRenderer, AudioCardState } from '../media/audio/AudioCardRenderer';
 import { MediaManager } from '../media/MediaManager';
 import { PdfRenderer } from '../media/pdf/PdfRenderer';
-import { getObjectBoundingBox, boxesIntersect } from '../utils';
+import { getObjectBoundingBox, boxesIntersect, rotatePoint } from '../utils';
+import type { FloodFillResponse } from '../engine/workers/FloodFillWorker';
 import { isDarkColour } from '../utils/color.utils';
 
 export interface CanvasRendererOptions {
@@ -46,7 +47,17 @@ export interface CanvasRendererOptions {
     height: number;
     originalWidth: number;
     originalHeight: number;
+    art: boolean;
+    /** Where the teacher tapped, on the page. */
+    point: Point;
   }) => void | Promise<void>;
+}
+
+export interface FillOptions {
+  /** Art Studio: paper lines and the tracing picture do not stop the colour, and small openings are closed. */
+  art?: boolean;
+  /** Called instead of painting when the colour would run off the screen. */
+  onOpen?: () => void;
 }
 
 export interface ActiveShapeParams {
@@ -113,7 +124,7 @@ export class CanvasRenderer {
 
   private animationFrameId: number | null = null;
   private onFloodFillResult?: CanvasRendererOptions['onFloodFillResult'];
-  private floodFillWorker: Worker | null = null;
+  private floodFillWorkers = new Set<Worker>();
   
   // Teaching tools
   private transientStrokes: FreehandStroke[] = [];
@@ -177,12 +188,6 @@ export class CanvasRenderer {
   }
 
   public setObjects(objects: WhiteboardObject[]): void {
-    // A fill result is derived from a specific rendered frame. Discard it if
-    // the page/object set changes before the worker finishes, otherwise an
-    // asynchronous result could be committed onto a different page.
-    this.floodFillWorker?.terminate();
-    this.floodFillWorker = null;
-
     const retainedIds = new Set(objects.map((object) => object.id));
     for (const [objectId, url] of this.imageObjectUrls) {
       if (!retainedIds.has(objectId)) {
@@ -297,20 +302,20 @@ export class CanvasRenderer {
     this.isOverlayDirty = true;
   }
 
-  public dispatchFloodFill(worldPoint: Point, color: string, opacity: number): void {
+  public dispatchFloodFill(worldPoint: Point, color: string, opacity: number, { art = false, onOpen }: FillOptions = {}): void {
     if (!this.onFloodFillResult || this.canvas.width <= 0 || this.canvas.height <= 0) return;
 
-    // Flood-fill the currently visible rendered scene, then keep only pixels
-    // changed by the worker. The transparent result becomes a normal durable
-    // image object, so save/export/undo work exactly like imported artwork.
-    this.renderMainScene();
-    let source: ImageData;
+    // Flood-fill the currently visible scene. The painted area becomes a normal
+    // durable image object, so save/export/undo work exactly like imported artwork.
+    this.renderMainScene(art);
+    let source: ImageData | null = null;
     try {
       source = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
     } catch (error) {
       console.warn('The canvas could not be read for filling:', error);
-      return;
     }
+    if (art) this.renderMainScene();
+    if (!source) return;
 
     const screenPoint = this.transformer.worldToScreen(worldPoint);
     const startX = Math.floor(screenPoint.x * this.dpr);
@@ -322,93 +327,93 @@ export class CanvasRenderer {
     swatch.height = 1;
     const swatchContext = swatch.getContext('2d');
     if (!swatchContext) return;
-    swatchContext.clearRect(0, 0, 1, 1);
     swatchContext.globalAlpha = Math.min(1, Math.max(0, opacity));
     swatchContext.fillStyle = color;
     swatchContext.fillRect(0, 0, 1, 1);
     const [r, g, b, a] = swatchContext.getImageData(0, 0, 1, 1).data;
-    const original = new Uint8ClampedArray(source.data);
 
-    this.floodFillWorker?.terminate();
+    // Where this frame sits on the page, noted now: the teacher may pan before the answer comes back.
+    const { dpr } = this;
+    const zoom = this.transformer.getZoom();
+    const origin = this.transformer.screenToWorld({ x: 0, y: 0 });
+
     const worker = new Worker(new URL('../engine/workers/FloodFillWorker.ts', import.meta.url), {
       type: 'module',
     });
-    this.floodFillWorker = worker;
-    const requestId = `fill_${Date.now()}`;
+    // Several can run at once, so tapping quickly from shape to shape loses none of them.
+    this.floodFillWorkers.add(worker);
+    const finish = () => { worker.terminate(); this.floodFillWorkers.delete(worker); };
 
-    worker.onmessage = (event: MessageEvent<{
-      id: string;
-      imageData?: ImageData;
-      bounds?: { minX: number; minY: number; maxX: number; maxY: number } | null;
-      error?: string;
-    }>) => {
-      if (event.data.id !== requestId) return;
-      worker.terminate();
-      if (this.floodFillWorker === worker) this.floodFillWorker = null;
-      const { imageData, bounds, error } = event.data;
-      if (error || !imageData || !bounds) {
-        if (error) console.warn('Flood fill failed:', error);
-        return;
-      }
+    worker.onmessage = (event: MessageEvent<FloodFillResponse>) => {
+      const { paint, bounds, open, error } = event.data;
+      if (error) console.warn('Flood fill failed:', error);
+      if (!paint || !bounds) { finish(); return; }
+      if (open && onOpen) { finish(); onOpen(); return; }
 
-      const pixelWidth = bounds.maxX - bounds.minX + 1;
-      const pixelHeight = bounds.maxY - bounds.minY + 1;
       const mask = document.createElement('canvas');
-      mask.width = pixelWidth;
-      mask.height = pixelHeight;
-      const maskContext = mask.getContext('2d');
-      if (!maskContext) return;
-      const maskData = maskContext.createImageData(pixelWidth, pixelHeight);
-
-      for (let y = 0; y < pixelHeight; y++) {
-        for (let x = 0; x < pixelWidth; x++) {
-          const sourceIndex = ((bounds.minY + y) * imageData.width + bounds.minX + x) * 4;
-          const changed = original[sourceIndex] !== imageData.data[sourceIndex]
-            || original[sourceIndex + 1] !== imageData.data[sourceIndex + 1]
-            || original[sourceIndex + 2] !== imageData.data[sourceIndex + 2]
-            || original[sourceIndex + 3] !== imageData.data[sourceIndex + 3];
-          if (!changed) continue;
-          const targetIndex = (y * pixelWidth + x) * 4;
-          maskData.data[targetIndex] = r;
-          maskData.data[targetIndex + 1] = g;
-          maskData.data[targetIndex + 2] = b;
-          maskData.data[targetIndex + 3] = a;
-        }
-      }
-      maskContext.putImageData(maskData, 0, 0);
-
+      mask.width = paint.width;
+      mask.height = paint.height;
+      mask.getContext('2d')?.putImageData(paint, 0, 0);
       mask.toBlob((blob) => {
-        if (!blob || this.isDisposed) return;
-        const topLeft = this.transformer.screenToWorld({
-          x: bounds.minX / this.dpr,
-          y: bounds.minY / this.dpr,
-        });
-        const zoom = this.transformer.getZoom();
+        // Turning the page cancels a fill, so colour never lands on another page.
+        const wanted = this.floodFillWorkers.has(worker);
+        finish();
+        if (!blob || !wanted || this.isDisposed) return;
         void this.onFloodFillResult?.({
           blob,
-          x: topLeft.x,
-          y: topLeft.y,
-          width: pixelWidth / this.dpr / zoom,
-          height: pixelHeight / this.dpr / zoom,
-          originalWidth: pixelWidth,
-          originalHeight: pixelHeight,
+          x: origin.x + bounds.minX / dpr / zoom,
+          y: origin.y + bounds.minY / dpr / zoom,
+          width: paint.width / dpr / zoom,
+          height: paint.height / dpr / zoom,
+          originalWidth: paint.width,
+          originalHeight: paint.height,
+          art,
+          point: worldPoint,
         });
       }, 'image/png');
     };
 
     worker.onerror = (event) => {
       console.warn('Flood fill worker stopped:', event.message);
-      worker.terminate();
-      if (this.floodFillWorker === worker) this.floodFillWorker = null;
+      finish();
     };
     worker.postMessage({
-      id: requestId,
       imageData: source,
       startX,
       startY,
       fillColor: { r, g, b, a },
-      tolerance: 24,
+      gap: art ? Math.round(14 * dpr) : 0,
+      under: art ? Math.round(2 * dpr) : 0,
     });
+  }
+
+  /** Drops fills still being worked out, such as when the page is turned. */
+  public cancelFills(): void {
+    for (const worker of this.floodFillWorkers) worker.terminate();
+    this.floodFillWorkers.clear();
+  }
+
+  private probe: CanvasRenderingContext2D | null = null;
+
+  /** Whether a poured colour has paint at a point, rather than being clear there. */
+  public paintedAt(obj: ImageObject, worldPoint: Point): boolean {
+    const image = this.imageCache.get(obj.id);
+    if (!image?.complete || !image.naturalWidth) return false;
+    const centre = { x: obj.x + obj.width / 2, y: obj.y + obj.height / 2 };
+    const local = obj.rotation ? rotatePoint(worldPoint, centre, -obj.rotation) : worldPoint;
+    let u = (local.x - obj.x) / obj.width, v = (local.y - obj.y) / obj.height;
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) return false;
+    if (obj.flipX) u = 1 - u;
+    if (obj.flipY) v = 1 - v;
+    if (!this.probe) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      this.probe = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!this.probe) return false;
+    this.probe.clearRect(0, 0, 1, 1);
+    this.probe.drawImage(image, -Math.floor(u * image.naturalWidth), -Math.floor(v * image.naturalHeight));
+    return this.probe.getImageData(0, 0, 1, 1).data[3] > 20;
   }
 
   /** Samples the rendered scene, including raster images and page backgrounds. */
@@ -459,7 +464,7 @@ export class CanvasRenderer {
   /**
    * Renders the main static scene (Background + Committed objects).
    */
-  public renderMainScene(): void {
+  public renderMainScene(forFilling = false): void {
     if (this.width <= 0 || this.height <= 0) return;
 
     const ctx = this.ctx;
@@ -476,7 +481,7 @@ export class CanvasRenderer {
     this.transformer.applyToContext(ctx, this.dpr);
 
     // 3. Draw background pattern if enabled (grid, dots, lines)
-    this.renderBackgroundPattern(ctx);
+    if (!forFilling) this.renderBackgroundPattern(ctx);
 
     // 4. Viewport culling calculation
     const visibleBounds = this.transformer.getVisibleWorldBounds(this.width, this.height);
@@ -485,7 +490,7 @@ export class CanvasRenderer {
 
     for (let i = 0; i < this.objects.length; i++) {
       const obj = this.objects[i];
-      if (!obj.visible) continue;
+      if (!obj.visible || (forFilling && obj.artLayer === 'reference')) continue;
 
       // Culling check
       const objBox = getObjectBoundingBox(obj, 10);
@@ -605,6 +610,7 @@ export class CanvasRenderer {
     if (!img.complete || img.naturalWidth === 0) return;
 
     ctx.save();
+    ctx.globalAlpha = obj.opacity ?? 1;
     ctx.translate(obj.x, obj.y);
     if (obj.rotation) {
       ctx.translate(obj.width / 2, obj.height / 2);
@@ -1383,7 +1389,6 @@ export class CanvasRenderer {
     for (const picture of this.animatedPictures.values()) picture.stop();
     this.animatedPictures.clear();
     this.pendingImageLoads.clear();
-    this.floodFillWorker?.terminate();
-    this.floodFillWorker = null;
+    this.cancelFills();
   }
 }

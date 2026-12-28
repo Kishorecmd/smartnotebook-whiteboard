@@ -149,6 +149,7 @@ function drawImageContent(
   obj: ImageObject,
 ): void {
   ctx.save();
+  ctx.globalAlpha = obj.opacity ?? 1;
   ctx.translate(obj.x, obj.y);
   if (obj.rotation) {
     ctx.translate(obj.width / 2, obj.height / 2);

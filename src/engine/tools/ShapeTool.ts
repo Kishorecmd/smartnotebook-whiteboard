@@ -106,7 +106,7 @@ export class ShapeTool implements ITool {
       });
 
       const cmd = new AddObjectCommand(
-        shape,
+        engine.onArtLayer(shape),
         () => engine.getObjects(),
         (objects) => engine.setObjects(objects),
         `Add ${shapeType.charAt(0).toUpperCase() + shapeType.slice(1)}`
