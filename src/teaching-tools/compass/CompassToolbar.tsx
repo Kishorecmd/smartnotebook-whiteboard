@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CompassObject } from '../../types';
 import { useWhiteboardStore } from '../../store';
+import { LabLink } from '../../maths-lab/register';
 import { generateId } from '../../utils';
 import { TransformObjectsCommand } from '../../engine/commands/TransformObjectsCommand';
 import { construction, degrees, measurements, withRadius } from './CompassInteraction';
@@ -51,6 +52,7 @@ export function CompassSettings({compass, close}: Props & { close: () => void })
       close();
     }}>
     <strong>Compass · Ø {Number((2 * Number(radius)).toFixed(2))} {unit === 1 ? 'cm' : 'mm'}</strong>
+    <LabLink tool="construct">Step-by-step constructions</LabLink>
     <div className="flex items-center justify-between">
       <label htmlFor="compass-radius">Radius</label>
       <input className={input} id="compass-radius" type="number" step="any" min={0.01 * unit} max={1000 * unit}

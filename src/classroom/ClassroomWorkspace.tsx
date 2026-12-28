@@ -7,6 +7,7 @@ import { WidgetContent } from './Widgets';
 import './classroom.css';
 import { AudioLines, Settings, LoaderPinwheel, Eraser, Shapes, Ruler, Triangle, DraftingCompass, StickyNote, PenTool } from 'lucide-react';
 import { openOnBoard, type BoardAction } from '../teaching-tools/launch';
+import { openMathsLab } from '../maths-lab/open';
 import { LessonsDialog } from '../lms/LessonsDialog';
 import { takeLinkResult } from '../lms/classroomLessons';
 
@@ -118,6 +119,7 @@ export const ClassroomWorkspace: React.FC<Props> = ({ onWhiteboard, onArtStudio 
     else if (target === 'library') openInWhiteboard('library');
     else if (target === 'lessons') setLessonsOpen(true);
     else if (target === 'games') setGamesOpen(true);
+    else if (target === 'maths') { onWhiteboard(); openMathsLab(); }
     else if (target === 'students') { if (attendanceReady) setRosterOpen(true); }
     else if (target === 'settings') setSettingsOpen(true);
     else setMore(true);

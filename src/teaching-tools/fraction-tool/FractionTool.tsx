@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { PieChart, Plus, Minus } from 'lucide-react';
 import { TeachingToolRegistry } from '../TeachingToolRegistry';
 import { DraggableOverlay } from '../components/DraggableOverlay';
+import { LabLink } from '../../maths-lab/register';
 
 export const FractionTool: React.FC = () => {
   const [denominator, setDenominator] = useState(4);
@@ -71,6 +72,7 @@ export const FractionTool: React.FC = () => {
   return (
     <DraggableOverlay toolId="fraction-tool" title="Fractions">
       <div className="flex flex-col items-center gap-3 text-slate-800" style={{width: compare ? 'min(360px, 80vw)' : 220}}>
+        <LabLink tool="pieces">Pieces that move</LabLink>
         <button aria-pressed={compare} className="rounded-xl bg-indigo-100 px-4 py-3 font-bold text-indigo-900"
           onClick={() => setCompare(!compare)}>{compare ? 'Single fraction' : 'Compare fractions'}</button>
         {compare && <output aria-live="polite" className="text-xl font-bold">
