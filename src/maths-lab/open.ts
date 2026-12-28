@@ -7,6 +7,8 @@ export const useWantedTool = create<{ tool: string | null }>(() => ({ tool: null
 export function openMathsLab(tool?: string) {
   useWantedTool.setState({ tool: tool ?? null });
   // The bar of a selected ruler or compass would sit on top of the lab.
-  useWhiteboardStore.getState().engine?.setSelectedIds([]);
+  const store = useWhiteboardStore.getState();
+  store.engine?.setSelectedIds([]);
+  if (store.activeOverlayTools.includes('science-lab')) store.toggleOverlayTool('science-lab');
   openOnBoard({ teachingTool: 'maths-lab' });
 }
