@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('../store', () => ({ useWhiteboardStore: { getState: () => ({}) } }));
-vi.mock('../media/MediaObject', () => ({ isGrabbableMedia: () => false }));
+vi.mock('../media/MediaObject', () => ({ isPlayableMedia: () => false, isGrabbableMedia: () => false }));
 import { CoordinateTransformer } from '../canvas/CoordinateTransformer';
 import type { ITool } from '../engine/tools/ITool';
 import type { WhiteboardEngine } from '../engine/WhiteboardEngine';
@@ -192,6 +192,20 @@ describe('InputRouter physical-device routing', () => {
     expect(route(true, 'auto')).toBe('DRAW');
     expect(route(true, 'off')).toBe('SELECT');
     expect(route(false, 'auto')).toBe('SELECT');
+  });
+
+  it('lets every finger draw on a class mural, and pinches as usual otherwise', () => {
+    for (const together of [true, false]) {
+      const pen = tool('pen');
+      const { engine, transformer } = engineWith('pen', { select: tool('select'), pen });
+      Object.assign(engine, { getToolSettings: () => ({ art: { layer: 'colour', erase: 'all', together } }), getSelectedObjects: () => [], getSelectedIds: () => [], getObjects: () => [] });
+      const router = routerFor(engine, transformer, { ...DEFAULT_INPUT_SETTINGS, fingerDraw: 'on' });
+      const fingers = [1, 2, 3].map((pointerId) => ({ ...sample('FINGER'), pointerId, x: pointerId * 200 }));
+      fingers.forEach((finger, i) => router.onPointerAdd(finger, { ...press, pointerId: finger.pointerId }, fingers.slice(0, i + 1)));
+      expect(fingers.map((finger) => router.getPointerAction(finger.pointerId)))
+        .toEqual(together ? ['DRAW', 'DRAW', 'DRAW'] : ['IGNORE', 'IGNORE', 'IGNORE']);
+      expect(pen.onPointerDown).toHaveBeenCalledTimes(together ? 3 : 1);
+    }
   });
 
   it('promotes a moving palm candidate and starts its pointer-local eraser', () => {

@@ -105,13 +105,16 @@ export class ShapeTool implements ITool {
         points: shapeType === 'line' || shapeType === 'arrow' ? [start, end] : undefined,
       });
 
-      const cmd = new AddObjectCommand(
-        engine.onArtLayer(shape),
-        () => engine.getObjects(),
-        (objects) => engine.setObjects(objects),
-        `Add ${shapeType.charAt(0).toUpperCase() + shapeType.slice(1)}`
-      );
-      engine.getCommandManager().execute(cmd);
+      if (settings.art) engine.addObject(shape);
+      else {
+        const cmd = new AddObjectCommand(
+          shape,
+          () => engine.getObjects(),
+          (objects) => engine.setObjects(objects),
+          `Add ${shapeType.charAt(0).toUpperCase() + shapeType.slice(1)}`
+        );
+        engine.getCommandManager().execute(cmd);
+      }
     }
 
     engine.getRenderer().setActiveShapePreview(null);

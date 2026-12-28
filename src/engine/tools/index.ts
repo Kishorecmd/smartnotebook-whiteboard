@@ -9,3 +9,4 @@ export * from './TextTool';
 export * from './MagicPenTool';
 export * from './LaserTool';
 export * from './SpotlightTool';
+export * from './SmudgeTool';

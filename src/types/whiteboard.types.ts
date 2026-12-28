@@ -1,4 +1,4 @@
-export type ToolType = 'pen' | 'magic_pen' | 'marker' | 'eraser' | 'shape' | 'text' | 'select' | 'pan' | 'laser' | 'spotlight' | 'pencil' | 'brush' | 'fill' | 'crayon' | 'highlighter' | 'magic_eraser' | 'eyedropper';
+export type ToolType = 'pen' | 'magic_pen' | 'marker' | 'eraser' | 'shape' | 'text' | 'select' | 'pan' | 'laser' | 'spotlight' | 'pencil' | 'brush' | 'fill' | 'crayon' | 'highlighter' | 'magic_eraser' | 'eyedropper' | 'smudge';
 
 export type SmoothingLevel = 'off' | 'low' | 'medium' | 'high';
 
@@ -33,6 +33,12 @@ export interface BoundingBox {
 /** Where a drawing made in Art Studio sits: colour under outlines, corrections on top. */
 export type ArtLayer = 'reference' | 'colour' | 'outline' | 'teacher';
 
+/** Mirror drawing repeats a line across an upright line; radial turns it round a centre. */
+export interface ArtSymmetry { kind: 'mirror' | 'radial'; count: number; x: number; y: number }
+
+/** A place the soft eraser has lightened: along a line (u alone) or within a frame (u and v), with its size and strength. */
+export interface SoftDab { u: number; v?: number; r: number; s: number }
+
 export interface BaseWhiteboardObject {
   id: string;
   type: string;
@@ -48,6 +54,11 @@ export interface BaseWhiteboardObject {
   updatedAt: number;
   parentGroupId?: string;
   artLayer?: ArtLayer;
+  /** Which stage of a step-by-step drawing this belongs to. Without one it always shows. */
+  artStep?: number;
+  soft?: SoftDab[];
+  /** Marks parts of an Art Studio activity, such as 'answer' or 'key:3'. */
+  artNote?: string;
 }
 
 export interface FreehandStroke extends BaseWhiteboardObject {
@@ -92,6 +103,8 @@ export interface FreehandStroke extends BaseWhiteboardObject {
     textureDensity?: number;
     roughness?: number;
     textureSeed?: number;
+    /** The picture an Art Studio pattern brush repeats. */
+    stamp?: string;
     // Magic Pen specifics
     magicEffect?: 'glow' | 'highlight';
   };
@@ -344,7 +357,19 @@ export interface ToolSettings {
   /** Holding the pen still at the end of a stroke turns it into a neat shape. On unless switched off. */
   holdForShape?: boolean;
   /** Set only while Art Studio is open: where new drawing goes, and what its eraser may rub out. */
-  art?: { layer: ArtLayer; erase: 'all' | ArtLayer };
+  art?: {
+    layer: ArtLayer;
+    erase: 'all' | ArtLayer;
+    /** The eraser lightens instead of rubbing out. */
+    soft?: boolean;
+    symmetry?: ArtSymmetry;
+    /** While steps are in use: new drawing joins this step, and later steps stay hidden. */
+    step?: number;
+    /** Every finger draws, for several children at one board. Pinch to zoom rests meanwhile. */
+    together?: boolean;
+    /** Colours for children side by side, left to right across `width`: each line takes the colour of the place it starts. */
+    zones?: { width: number; colours: string[] };
+  };
   tool: ToolType;
   color: string;
   penWidth: number;

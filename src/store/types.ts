@@ -233,13 +233,19 @@ export interface UiSlice {
 export type ArtTool = 'pencil' | 'crayon' | 'brush' | 'fill' | 'eraser' | 'shape' | 'eyedropper' | 'select';
 export type SizedArtTool = 'pencil' | 'crayon' | 'brush' | 'eraser' | 'shape';
 
+export type PencilKind = 'pencil' | 'charcoal';
+export type BrushKind = 'brush' | 'watercolour' | 'spray' | 'grass' | 'flowers' | 'stars' | 'leaves' | 'smudge';
+export type ArtEraserMode = EraserMode | 'soft';
+
 /** What Art Studio remembers on this device. */
 export interface ArtPreferences {
   /** The pencil and shapes draw in one colour; crayon, brush and paint bucket share another. */
   line: string;
   paint: string;
   sizes: Record<SizedArtTool, number>;
-  eraserMode: EraserMode;
+  pencilKind: PencilKind;
+  brushKind: BrushKind;
+  eraserMode: ArtEraserMode;
   recent: string[];
 }
 
@@ -255,7 +261,10 @@ export interface ArtSlice {
   /** A colour taken from the page or a picture: use it and go back to the tool in hand. */
   takeArtColour: (colour: string) => void;
   setArtSize: (size: number) => void;
-  setArtEraser: (eraser: { mode?: EraserMode; target?: 'all' | ArtLayer }) => void;
+  setArtKind: (kind: { pencil?: PencilKind; brush?: BrushKind }) => void;
+  /** Mirror drawing, steps and drawing together, which last until the page is turned. */
+  setArtOptions: (options: Partial<NonNullable<ToolSettings['art']>>) => void;
+  setArtEraser: (eraser: { mode?: ArtEraserMode; target?: 'all' | ArtLayer }) => void;
   setArtLayer: (layer: ArtLayer) => void;
 }
 

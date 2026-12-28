@@ -1,3 +1,4 @@
+import { drawSoftened } from '../art/soften';
 import { graphPaper } from '../canvas/graphPaper';
 import { isDarkColour } from '../utils/color.utils';
 import {
@@ -328,6 +329,7 @@ const escapeXml = (value: unknown): string => String(value)
   .replaceAll("'", '&apos;');
 
 const svgKeepsVector = (object: WhiteboardObject): boolean => {
+  if (object.soft?.length) return false;
   if (object.type === 'stroke') {
     const mode = object.penSettings?.renderMode;
     return !mode || mode === 'solid';
@@ -530,7 +532,14 @@ export class ExportService {
       for (const obj of objects) {
         if (obj.visible === false) continue;
 
-        if (obj.type === 'stroke') {
+        if (obj.soft?.length && (obj.type === 'stroke' || obj.type === 'shape' || obj.type === 'image')) {
+          const image = imageCache.get(sourceByObjectId.get(obj.id) || '');
+          drawSoftened(ctx, obj, !onDark && obj.type === 'stroke' && obj.penSettings?.compositeMode === 'multiply', (to) => {
+            if (obj.type === 'stroke') StrokeRenderer.renderStroke(to, obj, true);
+            else if (obj.type === 'shape') ShapeRenderer.renderShape(to, obj);
+            else if (image?.naturalWidth) drawImageContent(to, image, obj);
+          });
+        } else if (obj.type === 'stroke') {
           StrokeRenderer.renderStroke(ctx, obj as FreehandStroke, onDark);
         } else if (obj.type === 'shape') {
           ShapeRenderer.renderShape(ctx, obj as ShapeObject);

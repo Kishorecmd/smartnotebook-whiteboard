@@ -38,7 +38,7 @@ const board = (active: ToolType, objects: WhiteboardObject[] = [picture], select
     getPalmEraserTool: () => tools.eraser, getTransformer: () => transformer, getObjects: () => objects,
     isSpacePressed: () => false, isAdditiveSelection: () => false, getSelectedObjects: () => selected,
     getSelectedIds: () => selected.map((o) => o.id), isSelected: (id: string) => selected.some((o) => o.id === id),
-    clearSelection, toggleMediaObject: toggle,
+    clearSelection, toggleMediaObject: toggle, getToolSettings: () => ({}),
   } as unknown as WhiteboardEngine;
   const gesture = new GestureEngine({ transformer, getSettings: () => DEFAULT_INPUT_SETTINGS, onPanZoom: vi.fn() });
   const router = new InputRouter(engine, gesture, () => ({ ...DEFAULT_INPUT_SETTINGS, fingerDraw: 'on', stylusSeen: true, lastStylusTool: 'pen' }));

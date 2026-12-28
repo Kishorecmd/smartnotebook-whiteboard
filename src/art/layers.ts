@@ -16,6 +16,17 @@ const RANK = { picture: 0, reference: 1, colour: 2, outline: 3, teacher: 4 } as 
 export const isPanelPicture = (object: WhiteboardObject): boolean =>
   object.type === 'image' && object.metadata?.artPanel === true;
 
+/** The hidden finished picture on an activity page. */
+export const isAnswer = (object: WhiteboardObject): boolean => object.artNote === 'answer';
+
+/** Colouring that has been smudged. It is kept as a picture, clear wherever there is no paint. */
+export const isSmudged = (object: WhiteboardObject): boolean =>
+  object.type === 'image' && object.metadata?.artSmudge === true;
+
+/** Brushes made of many small marks. Rubbing part of one out must not shuffle the rest. */
+export const isScattered = (object: WhiteboardObject): boolean =>
+  object.type === 'stroke' && ['watercolour', 'spray', 'stamp'].includes(object.penSettings?.renderMode ?? '');
+
 /** Colour poured with the paint bucket. */
 export const isPaintFill = (object: WhiteboardObject): boolean =>
   object.type === 'image' && object.metadata?.artFill === true;
@@ -38,7 +49,7 @@ export const layerOf = (object: WhiteboardObject): ArtLayer | null => {
 };
 
 export const objectsInLayer = (objects: WhiteboardObject[], layer: ArtLayer): WhiteboardObject[] =>
-  objects.filter((object) => layerOf(object) === layer);
+  objects.filter((object) => layerOf(object) === layer && !isAnswer(object));
 
 /** A layer is hidden when everything on it is; an empty layer is showing. */
 export const isLayerHidden = (objects: WhiteboardObject[], layer: ArtLayer): boolean => {
@@ -70,7 +81,7 @@ export function insertInLayer(list: WhiteboardObject[], object: WhiteboardObject
 /** What the Art Studio eraser may rub out: never a locked object or the tracing picture. */
 export function canErase(object: WhiteboardObject, art: ToolSettings['art']): boolean {
   if (!art) return true;
-  if (object.locked || !object.visible) return false;
+  if (object.locked || !object.visible || (art.step && (object.artStep ?? 0) > art.step)) return false;
   const layer = layerOf(object);
   if (!layer || layer === 'reference') return false;
   return art.erase === 'all' || art.erase === layer;

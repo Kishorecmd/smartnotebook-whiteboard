@@ -37,6 +37,9 @@ export const BaseWhiteboardObjectSchema = z.object({
   parentGroupId: z.string().optional(),
   // A layer this version does not know is dropped, never a reason to refuse the whole board.
   artLayer: z.enum(['reference', 'colour', 'outline', 'teacher']).optional().catch(undefined),
+  artStep: z.number().optional().catch(undefined),
+  artNote: z.string().optional().catch(undefined),
+  soft: z.array(z.object({ u: z.number(), v: z.number().optional(), r: z.number().positive(), s: z.number().min(0).max(1) })).optional().catch(undefined),
 });
 
 export const FreehandStrokeSchema = BaseWhiteboardObjectSchema.extend({

@@ -31,6 +31,7 @@ import { HighlighterTool } from './tools/HighlighterTool';
 import { MagicEraserTool } from './tools/MagicEraserTool';
 import { EyedropperTool } from './tools/EyedropperTool';
 import { FillTool } from './tools/FillTool';
+import { SmudgeTool } from './tools/SmudgeTool';
 import { PalmEraserTool } from './tools/PalmEraserTool';
 import { ClearPageCommand } from './commands/ClearPageCommand';
 import { DeleteObjectsCommand } from './commands/DeleteObjectsCommand';
@@ -43,12 +44,15 @@ import { AreaEraseCommand } from './commands/AreaEraseCommand';
 import { ChangeObjectStateCommand } from './commands/ChangeObjectStateCommand';
 import { HitTest } from './HitTest';
 import { insertInLayer, isPaintFill } from '../art/layers';
+import { symmetryCopies } from '../art/symmetry';
 import { createTextObject } from '../models';
 import {
   BoundingBox,
   WhiteboardObject,
   TextObject,
   FreehandStroke,
+  ShapeObject,
+  ImageObject,
   ToolType,
   ToolSettings,
   CanvasBackgroundType,
@@ -183,7 +187,7 @@ export class WhiteboardEngine {
           originalHeight: result.originalHeight,
           createdAt: now,
           updatedAt: now,
-          ...(result.art ? { artLayer: 'colour' as const, metadata: { artFill: true } } : {}),
+          ...(result.art ? { artLayer: 'colour' as const, artStep: this.settings.art?.step, metadata: { artFill: true } } : {}),
         };
         // The page may have been turned while the colour was being stored.
         if (pageTurns !== this.pageTurns) return;
@@ -243,6 +247,7 @@ export class WhiteboardEngine {
     this.tools.set('magic_eraser', new MagicEraserTool());
     this.tools.set('eyedropper', new EyedropperTool());
     this.tools.set('fill', new FillTool());
+    this.tools.set('smudge', new SmudgeTool());
   }
 
   // --- Getters & Accessors ---
@@ -354,6 +359,7 @@ export class WhiteboardEngine {
     this.handwritingGrouping.reset();
     const { activePenId, magicPenMode, magicPenMagnification } = this.settings;
     this.settings = { ...this.settings, ...newSettings };
+    if ('art' in newSettings) this.renderer.setArtView(this.settings.art);
     // Leaving the Magic Pen's spotlight or magnifier brings the whole page back.
     if (this.settings.activePenId !== activePenId || this.settings.magicPenMode !== magicPenMode) {
       if (this.spotlightPosition) this.setSpotlight(null);
@@ -488,8 +494,44 @@ export class WhiteboardEngine {
 
   /** Marks a new drawing with the Art Studio layer in use. Outside Art Studio nothing changes. */
   public onArtLayer<T extends WhiteboardObject>(object: T): T {
-    const layer = this.settings.art?.layer;
-    return layer && !object.artLayer ? { ...object, artLayer: layer } : object;
+    const { art } = this.settings;
+    return art && !object.artLayer ? { ...object, artLayer: art.layer, ...(art.step ? { artStep: art.step } : {}) } : object;
+  }
+
+  /** Adds a line or shape with its mirror or radial copies, in one undoable step. */
+  private addWithCopies(object: FreehandStroke | ShapeObject): boolean {
+    const symmetry = this.settings.art?.symmetry;
+    if (!symmetry) return false;
+    this.replaceObjects([object, ...symmetryCopies(object, symmetry)].reduce(insertInLayer, this.getObjects()), 'Draw in symmetry');
+    return true;
+  }
+
+  /** One undoable change from the page as it is to the page as given. */
+  public replaceObjects(after: WhiteboardObject[], name: string): void {
+    this.commandManager.execute(new AreaEraseCommand(this.getObjects(), after, (objects) => this.setObjects(objects), name));
+  }
+
+  /** Keeps smudged colour as one picture in place of the colouring it was made from. */
+  public async commitSmudge(): Promise<void> {
+    const { pageTurns } = this, smudge = this.renderer.currentSmudge();
+    const baked = await this.renderer.bakeSmudge();
+    if (!baked) { this.renderer.dropSmudge(); return; }
+    const assetId = await AssetManager.addImage(baked.blob, 'image/png', { includeInLibrary: false });
+    const now = Date.now();
+    const picture: ImageObject = {
+      id: generateId('smudge'), type: 'image', x: baked.x, y: baked.y, width: baked.width, height: baked.height, rotation: 0, zIndex: 0,
+      visible: true, locked: false, assetId, mimeType: 'image/png', originalWidth: baked.originalWidth, originalHeight: baked.originalHeight,
+      createdAt: now, updatedAt: now, artLayer: 'colour', artStep: baked.artStep, metadata: { artSmudge: true },
+    };
+    await this.renderer.primeImage(picture.id, baked.blob);
+    if (this.renderer.currentSmudge() !== smudge) return;
+    const before = this.getObjects(), used = new Set(baked.ids);
+    const last = before.reduce((at, object, i) => used.has(object.id) ? i : at, -1);
+    // Undone or turned away from while the picture was being stored: leave the page as it is now.
+    if (pageTurns === this.pageTurns && before.filter((object) => used.has(object.id)).length === used.size) {
+      this.replaceObjects(before.flatMap((object, i) => i === last ? [{ ...picture, zIndex: object.zIndex }] : used.has(object.id) ? [] : [object]), 'Smudge');
+    }
+    this.renderer.dropSmudge();
   }
 
   /** Pouring a new colour into the same shape replaces the old paint instead of piling up under it. */
@@ -521,6 +563,7 @@ export class WhiteboardEngine {
 
   public commitHandwritingStroke(drawn: FreehandStroke, source: string, startedAt: number): void {
     const stroke = this.onArtLayer(drawn);
+    if (this.addWithCopies(stroke)) return;
     const mode = this.settings.autoGrouping ?? 'words';
     const command = this.handwritingGrouping.command(stroke, source, startedAt, mode,
       () => this.getObjects(), (objects) => this.setObjects(objects));
@@ -530,9 +573,11 @@ export class WhiteboardEngine {
 
   public addObject(obj: WhiteboardObject): void {
     this.handwritingGrouping.reset();
+    // Pictures and other media keep their own place under the drawing.
+    const drawn = obj.type === 'stroke' || obj.type === 'shape' ? this.onArtLayer(obj) : obj;
+    if ((drawn.type === 'stroke' || drawn.type === 'shape') && this.addWithCopies(drawn)) return;
     const command = new AddObjectCommand(
-      // Pictures and other media keep their own place under the drawing.
-      obj.type === 'stroke' || obj.type === 'shape' ? this.onArtLayer(obj) : obj,
+      drawn,
       () => this.getObjects(),
       (objs) => this.setObjects(objs)
     );
@@ -1019,6 +1064,7 @@ export class WhiteboardEngine {
   public showPage(page?: { width?: number; height?: number }): void {
     this.pageTurns++;
     this.renderer.cancelFills();
+    this.renderer.dropSmudge();
     this.pageFrame = page?.width && page.height
       ? { minX: 0, minY: 0, maxX: page.width, maxY: page.height, width: page.width, height: page.height } : null;
     this.resetZoom();
@@ -1396,6 +1442,8 @@ export class WhiteboardEngine {
   // --- History Actions ---
 
   public undo(): void {
+    // A smudge still being stored is the last thing done, though it is not in the history yet.
+    if (this.renderer.currentSmudge()) { this.renderer.dropSmudge(); return; }
     this.commandManager.undo();
   }
 

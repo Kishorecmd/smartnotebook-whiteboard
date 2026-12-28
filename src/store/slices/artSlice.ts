@@ -1,6 +1,6 @@
 import type { ToolSettings, ToolType } from '../../types';
 import { isLayerHidden, objectsInLayer } from '../../art/layers';
-import type { ArtPreferences, ArtSlice, ArtTool, SizedArtTool, SliceCreator } from '../types';
+import type { ArtPreferences, ArtSlice, ArtTool, BrushKind, PencilKind, SizedArtTool, SliceCreator } from '../types';
 
 const KEY = 'jhw_art_studio';
 const MAX_RECENT = 6;
@@ -9,9 +9,16 @@ const DEFAULTS: ArtPreferences = {
   line: '#1e293b',
   paint: '#f97316',
   sizes: { pencil: 4, crayon: 20, brush: 24, eraser: 28, shape: 4 },
+  pencilKind: 'pencil',
+  brushKind: 'brush',
   eraserMode: 'area',
   recent: [],
 };
+
+const PENCILS: PencilKind[] = ['pencil', 'charcoal'];
+const BRUSHES: BrushKind[] = ['brush', 'watercolour', 'spray', 'grass', 'flowers', 'stars', 'leaves', 'smudge'];
+const PATTERNS: BrushKind[] = ['grass', 'flowers', 'stars', 'leaves'];
+const known = <T,>(list: T[], value: unknown, usual: T): T => list.includes(value as T) ? value as T : usual;
 
 const isColour = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 
@@ -28,7 +35,9 @@ export function readArtPreferences(saved: string | null): ArtPreferences {
     line: isColour(value.line) ? value.line : DEFAULTS.line,
     paint: isColour(value.paint) ? value.paint : DEFAULTS.paint,
     sizes,
-    eraserMode: value.eraserMode === 'stroke' ? 'stroke' : 'area',
+    pencilKind: known(PENCILS, value.pencilKind, 'pencil'),
+    brushKind: known(BRUSHES, value.brushKind, 'brush'),
+    eraserMode: known<ArtPreferences['eraserMode']>(['area', 'stroke', 'soft'], value.eraserMode, 'area'),
     recent: Array.isArray(value.recent) ? value.recent.filter(isColour).slice(0, MAX_RECENT) : [],
   };
 }
@@ -44,9 +53,17 @@ const PENS: ArtTool[] = ['pencil', 'crayon', 'brush'];
 /** Tools that draw with the line colour; the rest use the paint colour. */
 const drawsLines = (tool: ArtTool) => tool === 'pencil' || tool === 'shape';
 
+/** Charcoal shades broadly, and a flower needs room to look like one, so the same size button means more for them. */
+export const strokeSize = (tool: SizedArtTool, size: number, pencil: PencilKind, brush: BrushKind): number =>
+  tool === 'pencil' && pencil === 'charcoal' ? size * 4 : tool === 'brush' && PATTERNS.includes(brush) ? size * 2 : size;
+
 /** Which Art Studio tool the board's own settings amount to, so a keyboard shortcut never leaves the wrong button lit. */
 export const artToolOf = (settings: ToolSettings): ArtTool | null => {
-  if (settings.tool === 'pen') return PENS.find((pen) => pen === settings.activePenId) ?? null;
+  if (settings.tool === 'smudge') return 'brush';
+  if (settings.tool === 'pen') {
+    if (settings.activePenId === 'crayon') return 'crayon';
+    return PENCILS.some((kind) => kind === settings.activePenId) ? 'pencil' : BRUSHES.some((kind) => kind === settings.activePenId) ? 'brush' : null;
+  }
   return (['fill', 'eraser', 'shape', 'eyedropper', 'select'] as const).find((tool) => tool === settings.tool) ?? null;
 };
 
@@ -65,19 +82,20 @@ export const createArtSlice: SliceCreator<ArtSlice> = (set, get) => {
     save(artPreferences);
   };
   const settingsFor = (tool: ArtTool): Partial<ToolSettings> => {
-    const { line, paint, sizes, eraserMode } = get().artPreferences;
+    const { line, paint, sizes, eraserMode, pencilKind, brushKind } = get().artPreferences;
+    if (tool === 'brush' && brushKind === 'smudge') return { tool: 'smudge', color: paint, brushWidth: sizes.brush * 1.4 };
     const color = drawsLines(tool) ? line : paint;
     const isPen = PENS.includes(tool);
     return {
       tool: (isPen ? 'pen' : tool) as ToolType,
       color,
       ...(isPen ? {
-        activePenId: tool,
-        penSizeOverride: sizes[tool as SizedArtTool],
+        activePenId: tool === 'pencil' ? pencilKind : tool === 'brush' ? brushKind : tool,
+        penSizeOverride: strokeSize(tool as SizedArtTool, sizes[tool as SizedArtTool], pencilKind, brushKind),
         penColorOverride: color,
         penOpacityOverride: tool === 'brush' ? 1 : undefined,
       } : {}),
-      ...(tool === 'eraser' ? { eraserWidth: sizes.eraser, eraserMode } : {}),
+      ...(tool === 'eraser' ? { eraserWidth: sizes.eraser, eraserMode: eraserMode === 'soft' ? 'area' as const : eraserMode } : {}),
       ...(tool === 'shape' ? { shapeStrokeWidth: sizes.shape, shapeFillColor: 'transparent', shapeStrokeStyle: 'solid' as const } : {}),
     };
   };
@@ -121,9 +139,10 @@ export const createArtSlice: SliceCreator<ArtSlice> = (set, get) => {
       }
       // Lines go on the outline layer and colouring under it, without anyone having to think about layers.
       // Corrections stay on the teacher's layer until another layer is chosen.
-      const usualLayer = tool === 'crayon' || tool === 'brush' ? 'colour' : drawsLines(tool) ? 'outline' : art.layer;
+      const shades = tool === 'pencil' && get().artPreferences.pencilKind === 'charcoal';
+      const usualLayer = tool === 'crayon' || tool === 'brush' || shades ? 'colour' : drawsLines(tool) ? 'outline' : art.layer;
       const layer = art.layer === 'teacher' ? 'teacher' : usualLayer;
-      apply({ ...settingsFor(tool), art: { ...art, layer } });
+      apply({ ...settingsFor(tool), art: { ...art, layer, soft: tool === 'eraser' && get().artPreferences.eraserMode === 'soft' } });
       if (tool === 'fill') show('colour');
       else if (PENS.includes(tool) || tool === 'shape') show(layer);
     },
@@ -135,6 +154,8 @@ export const createArtSlice: SliceCreator<ArtSlice> = (set, get) => {
         [tool && drawsLines(tool) ? 'line' : 'paint']: colour,
         recent: [colour, ...recent.filter((other) => other !== colour)].slice(0, MAX_RECENT),
       });
+      // A colour is no use to a smudging finger, so go back to painting.
+      if (tool === 'brush' && get().artPreferences.brushKind === 'smudge') remember({ brushKind: 'brush' });
       // Choosing a colour while rubbing out or moving means the teacher wants to paint with it.
       get().chooseArtTool(tool && tool !== 'eraser' && tool !== 'select' && tool !== 'eyedropper' ? tool : 'crayon');
     },
@@ -154,7 +175,17 @@ export const createArtSlice: SliceCreator<ArtSlice> = (set, get) => {
     setArtEraser: ({ mode, target }) => {
       if (mode) remember({ eraserMode: mode });
       const art = get().toolSettings.art;
-      apply({ ...settingsFor('eraser'), ...(art && target ? { art: { ...art, erase: target } } : {}) });
+      apply({ ...settingsFor('eraser'), ...(art ? { art: { ...art, erase: target ?? art.erase, soft: get().artPreferences.eraserMode === 'soft' } } : {}) });
+    },
+
+    setArtKind: ({ pencil, brush }) => {
+      if (pencil) { remember({ pencilKind: pencil }); get().chooseArtTool('pencil'); }
+      if (brush) { remember({ brushKind: brush }); get().chooseArtTool('brush'); }
+    },
+
+    setArtOptions: (options) => {
+      const art = get().toolSettings.art;
+      if (art) apply({ art: { ...art, ...options } });
     },
 
     setArtLayer: (layer) => {

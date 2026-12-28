@@ -1,5 +1,6 @@
 import { hitsRound } from '../teaching-tools/compass/CompassInteraction';
-import { isPaintFill } from '../art/layers';
+import { isPaintFill, isSmudged } from '../art/layers';
+import { carrySoft } from '../art/soften';
 import { Point, FreehandStroke, ShapeObject, TextObject, ImageObject, WhiteboardObject, BoundingBox, HandleType } from '../types';
 import { isRectangularMedia } from '../media/MediaObject';
 import {
@@ -224,7 +225,7 @@ export class HitTest {
   ): boolean {
     if (!imageObj.visible) return false;
     // Poured colour is a picture that is clear outside its shape; only the painted part can be touched.
-    if (isPaintFill(imageObj)) return this.paintedAt(imageObj, point);
+    if (isPaintFill(imageObj) || isSmudged(imageObj)) return this.paintedAt(imageObj, point);
 
     const cx = imageObj.x + imageObj.width / 2;
     const cy = imageObj.y + imageObj.height / 2;
@@ -431,6 +432,9 @@ export class HitTest {
             penId: stroke.penId,
             penSettings: stroke.penSettings,
             artLayer: stroke.artLayer,
+            artStep: stroke.artStep,
+            soft: carrySoft(stroke, segment),
+            createdAt: stroke.createdAt,
           }
         );
       }
