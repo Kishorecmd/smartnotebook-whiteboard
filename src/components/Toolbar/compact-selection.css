@@ -1,3 +1,6 @@
+/* Placement is calculated from the selection. A fixed bottom stretches the bar on tablets. */
+.wb-ui.wb-selection-bar { bottom: auto; height: max-content; }
+.wb-ui.wb-selection-bar > div.absolute > form { max-height: min(48dvh, var(--panel-space, 48dvh)); }
 /* Compact, labelled by title and aria-label even at the smallest width. */
 .wb-selection-bar .wb-compact-actions {
   max-width: calc(100vw - 16px);
