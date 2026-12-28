@@ -1,4 +1,5 @@
 import { Ruler } from 'lucide-react';
+import { screenScale } from './screenScale';
 import { TeachingToolRegistry } from '../TeachingToolRegistry';
 import { TeachingToolObject, Point, BoundingBox } from '../../types';
 
@@ -34,7 +35,7 @@ export const registerRulerTool = () => {
         locked: false,
         createdAt: Date.now(),
         updatedAt: Date.now(),
-        toolData: {},
+        toolData: screenScale() ? { pixelsPerCm: screenScale() } : {},
       };
     },
 

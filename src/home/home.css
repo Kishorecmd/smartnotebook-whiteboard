@@ -221,6 +221,7 @@
 .sc-class-list small { font-size: 13px; font-weight: 500; color: #1f7a4d; }
 .sc-status-present, .sc-status-late { color: #1f6b44 !important; } .sc-status-absent { color: #9b3a31 !important; }
 .sc-rail button { min-height: 56px; }
+@media (max-height: 850px) and (min-width: 901px) { .sc-rail { gap: 4px; padding-top: 8px; padding-bottom: 8px; } .sc-rail button { min-height: 50px; gap: 3px; } }
 @media (max-width: 900px) { .sc-class-switch { font-size: 14px; padding: 0 10px; } }
 
 .sc-dock-bar .cs-dock { gap: 1px; }

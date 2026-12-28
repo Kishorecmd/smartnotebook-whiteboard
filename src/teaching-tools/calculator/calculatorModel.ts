@@ -1,4 +1,4 @@
-export interface CalculatorState { display: string; previous: number | null; operator: string | null; fresh: boolean; }
+export interface CalculatorState { display: string; previous: number | null; operator: string | null; fresh: boolean; done?: [number, string, number]; }
 export const initialCalculator: CalculatorState = { display: '0', previous: null, operator: null, fresh: true };
 const format = (n: number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : 'Error';
 const calculate = (a: number, b: number, op: string) => op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : b === 0 ? NaN : a / b;
@@ -18,7 +18,7 @@ export function calculatorKey(state: CalculatorState, key: string): CalculatorSt
   if (key === '√' || key === '%') return { ...state, display: format(key === '√' ? Math.sqrt(current) : current / 100), fresh: true };
   if (key === '=') {
     if (state.previous === null || !state.operator) return state;
-    return { display: format(calculate(state.previous, current, state.operator)), previous: null, operator: null, fresh: true };
+    return { display: format(calculate(state.previous, current, state.operator)), previous: null, operator: null, fresh: true, done: [state.previous, state.operator, current] };
   }
   if (['+', '-', '×', '÷'].includes(key)) {
     const next = state.previous !== null && state.operator && !state.fresh ? calculate(state.previous, current, state.operator) : current;
