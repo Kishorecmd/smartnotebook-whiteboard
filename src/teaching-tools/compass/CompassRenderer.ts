@@ -1,3 +1,4 @@
+import { handles } from './CompassInteraction';
 import { CompassObject } from '../../types';
 
 export class CompassRenderer {
@@ -14,38 +15,9 @@ export class CompassRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 2. Compass Kinematics
-    const pencilX = obj.centerX + Math.cos(obj.angle) * obj.radius;
-    const pencilY = obj.centerY + Math.sin(obj.angle) * obj.radius;
-
-    const midX = (obj.centerX + pencilX) / 2;
-    const midY = (obj.centerY + pencilY) / 2;
-    const d = obj.radius;
-    
-    // Fixed leg length L.
-    const L = Math.max(150, d * 0.8);
-    const halfD = d / 2;
-    const h = Math.sqrt(Math.max(100, L * L - halfD * halfD));
-
-    // Direction from needle to pencil
-    const dx = pencilX - obj.centerX;
-    const dy = pencilY - obj.centerY;
-    
-    // Perpendicular vector for the hinge
-    const perpX = -dy / d;
-    const perpY = dx / d;
-
-    let hx = midX + perpX * h;
-    let hy = midY + perpY * h;
-    if (hy > midY) { // hinge above midpoint relative to screen
-      hx = midX - perpX * h;
-      hy = midY - perpY * h;
-    }
-
-    if (isNaN(hx) || isNaN(hy)) {
-       hx = obj.centerX;
-       hy = obj.centerY - L;
-    }
+    const { hinge: { x: hx, y: hy }, pencil: { x: pencilX, y: pencilY } } = handles(obj);
+    const tip = Math.min(12 / zoom, obj.radius * 0.23);
+    const joint = Math.min(20 / zoom, obj.radius * 0.31);
 
     // Shadow
     ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
@@ -58,7 +30,7 @@ export class CompassRenderer {
     ctx.moveTo(hx, hy);
     ctx.lineTo(obj.centerX, obj.centerY);
     ctx.strokeStyle = '#cbd5e1'; // light metallic/grey
-    ctx.lineWidth = 10 / zoom;
+    ctx.lineWidth = Math.min(10 / zoom, obj.radius / 4);
     ctx.lineCap = 'round';
     ctx.stroke();
 
@@ -74,19 +46,19 @@ export class CompassRenderer {
 
     // Draw Hinge Body
     ctx.beginPath();
-    ctx.arc(hx, hy, 20 / zoom, 0, Math.PI * 2);
+    ctx.arc(hx, hy, joint, 0, Math.PI * 2);
     ctx.fillStyle = '#0f172a'; // dark navy body
     ctx.fill();
     
     // Draw Hinge Inner Pin
     ctx.beginPath();
-    ctx.arc(hx, hy, 6 / zoom, 0, Math.PI * 2);
+    ctx.arc(hx, hy, joint / 3, 0, Math.PI * 2);
     ctx.fillStyle = '#cbd5e1';
     ctx.fill();
 
     // Draw Needle Tip
     ctx.beginPath();
-    ctx.arc(obj.centerX, obj.centerY, 6 / zoom, 0, Math.PI * 2);
+    ctx.arc(obj.centerX, obj.centerY, tip, 0, Math.PI * 2);
     ctx.fillStyle = '#ef4444';
     ctx.fill();
     ctx.lineWidth = 2 / zoom;
@@ -95,11 +67,15 @@ export class CompassRenderer {
 
     // Draw Pencil Tip
     ctx.beginPath();
-    ctx.arc(pencilX, pencilY, 8 / zoom, 0, Math.PI * 2);
+    ctx.arc(pencilX, pencilY, tip, 0, Math.PI * 2);
     ctx.fillStyle = '#1e293b'; 
     ctx.fill();
     ctx.stroke();
 
+    if (obj.pivotLocked) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(obj.centerX - tip / 3, obj.centerY - tip / 3, tip * 2 / 3, tip * 2 / 3);
+    }
     ctx.restore();
   }
 }

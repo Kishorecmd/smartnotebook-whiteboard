@@ -1,3 +1,4 @@
+import { hitsRound } from '../teaching-tools/compass/CompassInteraction';
 import { Point, FreehandStroke, ShapeObject, TextObject, ImageObject, WhiteboardObject, BoundingBox, HandleType } from '../types';
 import { isRectangularMedia } from '../media/MediaObject';
 import {
@@ -245,6 +246,9 @@ export class HitTest {
     obj: WhiteboardObject,
     tolerance: number = 8
   ): boolean {
+    if (obj.type === 'compass' || obj.type === 'arc' || obj.type === 'circle') {
+      return hitsRound(point, obj, tolerance);
+    }
     if (obj.type === 'stroke') {
       return this.hitTestStroke(point, obj, tolerance);
     }

@@ -1,62 +1,66 @@
-import { CompassObject, Point, HandleType } from '../../types';
-import { distance } from '../../utils';
+import type { CompassObject, CircleObject, ArcObject, Point, HandleType } from '../../types';
+import { distance, distanceToSegment } from '../../utils/math.utils';
+
+export type RoundObject = CompassObject | CircleObject | ArcObject;
+export const tau = Math.PI * 2;
+export const degrees = (angle: number) => ((angle * 180 / Math.PI) % 360 + 360) % 360;
+
+export function withRadius<T extends RoundObject>(obj: T, radius: number, cx = obj.centerX, cy = obj.centerY): T {
+  return { ...obj, centerX: cx, centerY: cy, radius, x: cx - radius, y: cy - radius,
+    width: radius * 2, height: radius * 2 };
+}
+
+// Keep the hinge on the same side throughout a full rotation.
+export function handles(obj: CompassObject) {
+  const needle = { x: obj.centerX, y: obj.centerY };
+  const dx = Math.cos(obj.angle) * obj.radius, dy = Math.sin(obj.angle) * obj.radius;
+  const pencil = { x: needle.x + dx, y: needle.y + dy };
+  const hinge = { x: needle.x + dx / 2 + dy * Math.sqrt(3) / 2,
+    y: needle.y + dy / 2 - dx * Math.sqrt(3) / 2 };
+  return { needle, pencil, hinge };
+}
+
+export function hitsRound(point: Point, obj: RoundObject, tolerance: number) {
+  if (!obj.visible) return false;
+  if (obj.type === 'compass') {
+    const { needle, pencil, hinge } = handles(obj);
+    return Math.min(distanceToSegment(point, needle, hinge), distanceToSegment(point, pencil, hinge)) <= tolerance + 5
+      || distance(point, hinge) <= tolerance + 16;
+  }
+  const dx = point.x - obj.centerX, dy = point.y - obj.centerY;
+  const margin = tolerance + obj.strokeWidth / 2;
+  if (Math.abs(Math.hypot(dx, dy) - obj.radius) > margin) return false;
+  if (obj.type === 'circle' || obj.endAngle - obj.startAngle >= tau) return true;
+  const swept = ((Math.atan2(dy, dx) - obj.startAngle) % tau + tau) % tau;
+  return swept <= obj.endAngle - obj.startAngle ||
+    [obj.startAngle, obj.endAngle].some(a => Math.hypot(dx - obj.radius * Math.cos(a), dy - obj.radius * Math.sin(a)) <= margin);
+}
 
 export class CompassInteraction {
-  /**
-   * Hit test custom compass handles:
-   * - 'compass-needle': The needle tip for moving the entire compass
-   * - 'compass-pencil': The pencil tip for adjusting the radius
-   * - 'compass-body': The hinge for rotating the compass
-   */
-  public static hitTestCompass(
-    point: Point,
-    compass: CompassObject,
-    zoom: number = 1.0,
-    handleRadiusPx: number = 24 // Generous touch target
-  ): HandleType | null {
-    const worldRadius = handleRadiusPx / Math.max(0.1, zoom);
-
-    // 1. Pencil Tip (Adjust Radius)
-    const pencilX = compass.centerX + Math.cos(compass.angle) * compass.radius;
-    const pencilY = compass.centerY + Math.sin(compass.angle) * compass.radius;
-    
-    if (distance(point, { x: pencilX, y: pencilY }) <= worldRadius) {
-      return 'compass-pencil';
-    }
-
-    // 2. Needle Tip (Move)
-    if (distance(point, { x: compass.centerX, y: compass.centerY }) <= worldRadius) {
-      return 'compass-needle';
-    }
-
-    // 3. Hinge Body (Rotate)
-    const midX = (compass.centerX + pencilX) / 2;
-    const midY = (compass.centerY + pencilY) / 2;
-    const d = compass.radius;
-    const L = Math.max(150, d * 0.8);
-    const halfD = d / 2;
-    const h = Math.sqrt(Math.max(100, L * L - halfD * halfD));
-    const dx = pencilX - compass.centerX;
-    const dy = pencilY - compass.centerY;
-    const perpX = -dy / d;
-    const perpY = dx / d;
-
-    let hx = midX + perpX * h;
-    let hy = midY + perpY * h;
-    if (hy > midY) {
-      hx = midX - perpX * h;
-      hy = midY - perpY * h;
-    }
-    
-    if (isNaN(hx) || isNaN(hy)) {
-       hx = compass.centerX;
-       hy = compass.centerY - L;
-    }
-
-    if (distance(point, { x: hx, y: hy }) <= worldRadius * 1.5) { // even larger for hinge
-      return 'compass-body';
-    }
-
-    return null;
+  static hitTestCompass(point: Point, obj: CompassObject, zoom = 1, handleRadiusPx = 24): HandleType | null {
+    const { needle, pencil, hinge } = handles(obj);
+    const targets: [HandleType, number][] = [
+      ['compass-needle', distance(point, needle)], ['compass-pencil', distance(point, pencil)],
+      ['compass-body', distance(point, hinge)],
+    ];
+    const [name, nearest] = targets.sort((a, b) => a[1] - b[1])[0];
+    return nearest * Math.max(zoom, 0.1) <= handleRadiusPx ? name : null;
   }
+}
+
+export function measurements(c: CompassObject) {
+  const radius = c.radius / (c.pixelsPerCm ?? 40);
+  return 'R ' + Number(radius.toFixed(2)) + ' cm  ·  Ø ' + Number((2 * radius).toFixed(2)) +
+    ' cm  ·  ' + (Math.round(degrees(c.angle)) % 360) + '°';
+}
+
+export function construction(c: CompassObject, sweep: number, colour: string, width: number, id: string): CircleObject | ArcObject {
+  const common = {
+    id, centerX: c.centerX, centerY: c.centerY, radius: c.radius, strokeColor: colour,
+    x: c.centerX - c.radius, y: c.centerY - c.radius, width: c.radius * 2, height: c.radius * 2,
+    opacity: 1, strokeWidth: width, rotation: 0, visible: true, locked: false,
+    createdAt: Date.now(), updatedAt: Date.now(), zIndex: c.zIndex + 1,
+  };
+  return sweep === 360 ? { ...common, type: 'circle' } :
+    { ...common, type: 'arc', startAngle: c.angle, endAngle: c.angle + sweep * Math.PI / 180 };
 }

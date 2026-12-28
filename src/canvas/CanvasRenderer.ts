@@ -1,3 +1,5 @@
+import type { CompassObject } from '../types';
+import { measurements, tau } from '../teaching-tools/compass/CompassInteraction';
 import { graphPaper } from '../canvas/graphPaper';
 import { AnimatedPicture } from './AnimatedPicture';
 import { CoordinateTransformer } from './CoordinateTransformer';
@@ -255,6 +257,20 @@ export class CanvasRenderer {
     this.requestOverlayRender();
   }
 
+  private compassReadout: CompassObject | null = null;
+  private sweepPreview?: { id: string; angle: number; started: number };
+
+  public setCompassReadout(obj: CompassObject | null) {
+    this.compassReadout = obj;
+    this.requestOverlayRender();
+  }
+
+  public animateConstruction(id: string, angle: number) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    this.sweepPreview = { id, angle, started: performance.now() };
+    this.requestRender();
+  }
+
   public setSelectionBox(box: BoundingBox | null, activeHandle?: HandleType | null): void {
     this.selectionBox = box;
     this.activeHandle = activeHandle ?? null;
@@ -483,6 +499,14 @@ export class CanvasRenderer {
         ShapeRenderer.renderShape(ctx, obj);
       } else if (obj.type === 'text') {
         TextRenderer.renderText(ctx, obj as any);
+      } else if ((obj.type === 'arc' || obj.type === 'circle') && this.sweepPreview?.id === obj.id) {
+        // Only animate the screen. History, exports and saves get the exact completed shape.
+        const progress = Math.min(1, (performance.now() - this.sweepPreview.started) / 650);
+        const start = obj.type === 'circle' ? this.sweepPreview.angle : obj.startAngle;
+        const extent = obj.type === 'circle' ? tau : obj.endAngle - obj.startAngle;
+        GeometryRenderer.renderArc(ctx, { ...obj, type: 'arc', startAngle: start, endAngle: start + extent * progress });
+        if (progress < 1) this.requestRender();
+        else this.sweepPreview = undefined;
       } else if (obj.type === 'circle') {
         GeometryRenderer.renderCircle(ctx, obj as any);
       } else if (obj.type === 'arc') {
@@ -1175,6 +1199,25 @@ export class CanvasRenderer {
     const zoom = this.transformer.getZoom();
     if (this.selectionBox) {
       SelectionRenderer.renderSelectionBox(ctx, this.selectionBox, zoom, this.activeHandle);
+    }
+
+    if (this.compassReadout) {
+      const c = this.compassReadout;
+      const p = this.transformer.worldToScreen({ x: c.centerX, y: c.centerY });
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.font = 'bold 13px sans-serif';
+      const label = measurements(c);
+      const w = ctx.measureText(label).width + 24;
+      const x = Math.max(4, Math.min(this.width - w - 4, p.x - w / 2));
+      const y = p.y < 85 ? p.y + 34 : p.y - 76;
+      ctx.fillStyle = '#282455';
+      ctx.fillRect(x, y, w, 34);
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + 12, y + 17);
+      ctx.restore();
     }
 
     // 4. Render marquee box

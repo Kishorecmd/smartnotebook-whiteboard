@@ -236,6 +236,9 @@ export const CompassObjectSchema = BaseWhiteboardObjectSchema.extend({
   centerY: z.number(),
   radius: z.number(),
   angle: z.number(),
+  pivotLocked: z.boolean().optional(),
+  pixelsPerCm: z.number().min(10).max(300).optional(),
+  sweep: z.number().min(1).max(360).optional(),
   needleAngle: z.number().optional(),
   pencilAngle: z.number().optional(),
 });
