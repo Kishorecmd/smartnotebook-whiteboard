@@ -89,7 +89,7 @@ export function useClassroomData(now: number) {
     boundary.current = key;
   }, [now, mapping, snapshot, refresh]);
   const saveMapping = (value: Mapping) => { const parsed = MappingSchema.parse(value); localStorage.setItem(MAPPING_KEY, JSON.stringify(parsed)); setSnapshot(null); setMapping(parsed); refresh(); };
-  const logout = async () => { authEpoch.current++; setSnapshot(null); storeSession(null); try { await classroomRequest('logout', {}); setError(''); } catch { setError('SIGN_OUT_UNCONFIRMED'); } };
+  const logout = async () => { authEpoch.current++; setSnapshot(null); storeSession(null); try { await classroomRequest('logout', {}); setError(''); window.dispatchEvent(new Event('jhw-signed-out')); } catch { setError('SIGN_OUT_UNCONFIRMED'); } };
   return { mapping, snapshot: snapshot && mapping && snapshot.date === dateKey(now, mapping.timezone) ? snapshot : null, weather, session, ready, checked, erpBase, error, loading, refresh, setSession, saveMapping, logout };
 }
 export type ClassroomData = ReturnType<typeof useClassroomData>;
