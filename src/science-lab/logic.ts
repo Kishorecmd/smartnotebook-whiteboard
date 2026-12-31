@@ -41,18 +41,20 @@ export function plantNote(plants: Plant[], lights: Light[]): string {
 }
 
 /* Earth and space */
-export interface Planet { name: string; size: number; year: string; days: number; spin: string; colour: string; fact: string }
+export interface Planet { name: string; size: number; /** Width across the equator. */ km: number; /** How far it leans, in degrees. More than 90 means it spins backwards. */ tilt: number; year: string; days: number; spin: string; colour: string; fact: string }
 /** `size` is how many Earths wide; `days` is one trip around the Sun. */
 export const PLANETS: Planet[] = [
-  { name: 'Mercury', size: 0.38, days: 88, year: '88 days', spin: '59 Earth days', colour: '#a99f95', fact: 'The smallest planet, and the nearest to the Sun.' },
-  { name: 'Venus', size: 0.95, days: 225, year: '225 days', spin: '243 Earth days', colour: '#e6c27a', fact: 'The hottest planet. Thick air traps the heat.' },
-  { name: 'Earth', size: 1, days: 365, year: '365¼ days', spin: '24 hours', colour: '#4b93cf', fact: 'Our home. The only planet we know with life.' },
-  { name: 'Mars', size: 0.53, days: 687, year: '687 days', spin: '24½ hours', colour: '#c8633f', fact: 'The red planet. Rusty dust gives it its colour.' },
-  { name: 'Jupiter', size: 11.2, days: 4333, year: '12 Earth years', spin: '10 hours', colour: '#d3a777', fact: 'The biggest planet. Its red spot is a giant storm.' },
-  { name: 'Saturn', size: 9.4, days: 10759, year: '29 Earth years', spin: '10½ hours', colour: '#e3cb92', fact: 'Its bright rings are made of ice and rock.' },
-  { name: 'Uranus', size: 4, days: 30687, year: '84 Earth years', spin: '17 hours', colour: '#9ad3d8', fact: 'It is tipped over and spins on its side.' },
-  { name: 'Neptune', size: 3.9, days: 60190, year: '165 Earth years', spin: '16 hours', colour: '#4668c4', fact: 'The farthest planet from the Sun. It is cold and windy.' },
+  { name: 'Mercury', size: 0.38, km: 4879, tilt: 0, days: 88, year: '88 days', spin: '59 Earth days', colour: '#a99f95', fact: 'The smallest planet, and the nearest to the Sun.' },
+  { name: 'Venus', size: 0.95, km: 12104, tilt: 177, days: 225, year: '225 days', spin: '243 Earth days, backwards', colour: '#e6c27a', fact: 'The hottest planet. Thick air traps the heat.' },
+  { name: 'Earth', size: 1, km: 12756, tilt: 23.4, days: 365, year: '365¼ days', spin: '24 hours', colour: '#4b93cf', fact: 'Our home. The only planet we know with life.' },
+  { name: 'Mars', size: 0.53, km: 6792, tilt: 25, days: 687, year: '687 days', spin: '24½ hours', colour: '#c8633f', fact: 'The red planet. Rusty dust gives it its colour.' },
+  { name: 'Jupiter', size: 11.2, km: 142984, tilt: 3, days: 4333, year: '12 Earth years', spin: '10 hours', colour: '#d3a777', fact: 'The biggest planet. Its red spot is a giant storm.' },
+  { name: 'Saturn', size: 9.4, km: 120536, tilt: 27, days: 10759, year: '29 Earth years', spin: '10½ hours', colour: '#e3cb92', fact: 'Its bright rings are made of ice and rock.' },
+  { name: 'Uranus', size: 4, km: 51118, tilt: 98, days: 30687, year: '84 Earth years', spin: '17 hours', colour: '#9ad3d8', fact: 'It is tipped over and spins on its side.' },
+  { name: 'Neptune', size: 3.9, km: 49528, tilt: 28, days: 60190, year: '165 Earth years', spin: '16 hours', colour: '#6f9fd8', fact: 'The farthest planet from the Sun. It is cold and windy.' },
 ];
+/** How many Earths fit side by side across a planet, from its real width. */
+export const earthsWide = (planet: Planet) => planet.km / 12756;
 export const MOON_DAYS = 29.5;
 const PHASES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
 export const moonPhase = (day: number) => PHASES[Math.round(((day % MOON_DAYS + MOON_DAYS) % MOON_DAYS) / MOON_DAYS * 8) % 8];
@@ -86,6 +88,17 @@ export function shadowOn(screen: number, torch: { x: number; y: number }, object
   return { top: cast(object.top), bottom: cast(object.bottom) };
 }
 
+/** What a material does to light. Only an opaque or translucent one makes a shadow that can be measured. */
+export type Sheer = 'card' | 'tracing' | 'glass';
+export interface LightThrough { name: string; word: string; passes: string; shadow: 'Dark shadow' | 'Faint shadow' | 'No measurable shadow'; measurable: boolean; /** About how much light goes on, from 0 to 1. */ through: number; note: string }
+export const SHEER: Record<Sheer, LightThrough> = {
+  card: { name: 'Cardboard', word: 'opaque', passes: 'No light passes through', shadow: 'Dark shadow', measurable: true, through: 0, note: 'Cardboard is opaque. It blocks the light, so the shadow is dark.' },
+  tracing: { name: 'Tracing paper', word: 'translucent', passes: 'Some light passes through, scattered', shadow: 'Faint shadow', measurable: true, through: 0.5, note: 'Tracing paper is translucent. Some light passes through, so the shadow is faint.' },
+  glass: { name: 'Clear glass', word: 'transparent', passes: 'Almost all the light passes through', shadow: 'No measurable shadow', measurable: false, through: 0.92, note: 'Clear glass is transparent. Almost all the light passes through, so there is no shadow to measure.' },
+};
+/** The height of the shadow in cm, or null when there is no shadow to measure. */
+export const shadowHeight = (kind: Sheer, height: number): number | null => SHEER[kind].measurable ? height : null;
+
 /* Electricity */
 export type Part = 'battery' | 'bulb' | 'switch' | 'motor' | 'buzzer' | 'wire';
 const LOADS: Part[] = ['bulb', 'motor', 'buzzer'];
@@ -111,18 +124,50 @@ export function parallelCircuit(main: (Part | null)[], branches: (Part | null)[]
   return { why: 'works', power: branches.map((one) => one ? cells / (1 + spent) : 0) };
 }
 
+/** The parts in the tray of the circuit model, in order. */
+export const CIRCUIT_KIT: Part[] = ['battery', 'battery', 'bulb', 'bulb', 'switch', 'motor', 'buzzer', 'wire', 'wire'];
+
+/* Magnets */
+type Dot = [x: number, y: number];
+/** Which way a small compass points near a bar magnet whose north pole is at `n` and south pole at `s`. */
+export function fieldAt(x: number, y: number, n: Dot, s: Dot): Dot {
+  const pull = ([px, py]: Dot, sign: number): Dot => { const dx = x - px, dy = y - py, d = Math.max(1, Math.hypot(dx, dy)) ** 3; return [sign * dx / d, sign * dy / d]; }, a = pull(n, 1), b = pull(s, -1), size = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1;
+  return [(a[0] + b[0]) / size, (a[1] + b[1]) / size];
+}
+/** Lines that leave the north pole and arrive at the south pole. One that leaves the picture comes back on the other side. */
+export function fieldLines(n: Dot, s: Dot, box: { left: number; right: number; top: number; bottom: number }): Dot[][] {
+  const lines: Dot[][] = [], middle = (n[0] + s[0]) / 2;
+  for (const degrees of [0, 20, 42, 66, 92, 122, -20, -42, -66, -92, -122]) {
+    const a = degrees * Math.PI / 180, line: Dot[] = [];
+    let at: Dot = [n[0] - Math.cos(a) * 14, n[1] - Math.sin(a) * 14], home = false;
+    for (let i = 0; i < 700 && at[0] > box.left && at[0] < box.right && at[1] > box.top && at[1] < box.bottom; i++) {
+      line.push(at);
+      if (Math.hypot(at[0] - s[0], at[1] - s[1]) < 14) { home = true; break; }
+      const [ax, ay] = fieldAt(at[0], at[1], n, s), [bx, by] = fieldAt(at[0] + ax * 2, at[1] + ay * 2, n, s);
+      at = [at[0] + bx * 4, at[1] + by * 4];
+    }
+    lines.push(line);
+    if (!home) lines.push(line.map(([x, y]): Dot => [2 * middle - x, y]).reverse());
+  }
+  return lines;
+}
+
 /* Direction */
 const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 export const direction = (degrees: number) => WINDS[Math.round(((degrees % 360 + 360) % 360) / 45) % 8];
 
 /* Results */
 export interface Reading {
-  at: string; values: Record<string, number>; unit: string;
+  at: string;
+  /** `null` means there was nothing to measure. It is written as N/A, never as 0. */
+  values: Record<string, number | null>; unit: string;
   /** What was seen beside each number, under the same names. */
   looks?: Record<string, string>;
   /** What the class should notice. */
   note?: string;
 }
+/** How a number is written in a record, a table or a report. */
+export const shown = (n: number | null | undefined) => n === undefined ? '–' : n === null ? 'N/A' : String(n);
 /** A reading that has been written down, with the settings at that moment. */
 export interface Row extends Reading { settings?: Record<string, string> }
 export const average = (list: (number | null)[]): number | null => { const got = list.filter((n): n is number => n !== null); return got.length ? Math.round(got.reduce((sum, n) => sum + n, 0) / got.length * 10) / 10 : null; };

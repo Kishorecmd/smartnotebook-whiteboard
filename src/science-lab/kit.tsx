@@ -1,10 +1,12 @@
-import { useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { playRight, playTryAgain, say } from '../games/feedback';
 import { seeded, shuffle } from '../games/random';
 import type { Point } from '../types';
 import type { Grade } from '../maths-lab/logic';
 import { CORAL, GOLD, GREEN, INK, LINE, Movable, moveTo, PALE, Picture, Sheet, SheetButton, sheetPoint, Words } from '../maths-lab/kit';
 import { clamp, type Reading } from './logic';
+import type { Task } from './tasks';
 import { MemoryContext, useKept, usePaused, useSettings, useSteps } from './memory';
 
 export type Group = 'plants' | 'animals' | 'body' | 'space' | 'weather' | 'materials' | 'forces' | 'energy' | 'environment' | 'measure' | 'experiment';
@@ -16,6 +18,8 @@ export interface ViewProps {
   labels: boolean; grade: Grade; pace: number;
   /** Tells the lab what "Record" should write down. */
   read: (reading: Reading | null) => void;
+  /** The lab's own Play button, for models that also show one in the picture. */
+  playing?: boolean; play?: () => void;
 }
 /** A question: what to ask, the answer, wrong choices, the reason, and the youngest class it suits. */
 export type Ask = [ask: string, answer: string, wrong: string[], why: string, from?: Grade];
@@ -31,18 +35,25 @@ export interface Model {
   /** The names are the answers, so they start hidden. */
   puzzle?: boolean;
   quiz: Ask[]; View: ComponentType<ViewProps>;
+  /** Checks and challenges with hints, reasons and another try. */
+  tasks?: Task[];
 }
 
 export const SKY = '#d8ecf7', SOIL = '#8a5f3c', LEAF = '#4f9d55', WATER = '#5aa9dc', SUN = '#f7c640', SKIN = '#c98f63';
 
 /** `more` is what the numbers alone do not show. With no numbers yet, there is nothing to record. */
-export function useReading(read: ViewProps['read'], at: string, values: Record<string, number>, unit: string, more: Pick<Reading, 'looks' | 'note'> = {}) {
+export function useReading(read: ViewProps['read'], at: string, values: Record<string, number | null>, unit: string, more: Pick<Reading, 'looks' | 'note'> = {}) {
   const text = Object.keys(values).length ? JSON.stringify({ at, values, unit, ...more }) : 'null';
   const memory = useContext(MemoryContext)?.memory;
   useEffect(() => { const now = JSON.parse(text) as Reading | null; if (memory) memory.reading = now; read(now); return () => read(null); }, [read, text, memory]);
 }
 /** A list of names for a report. */
 export const named = (list: string[]) => list.length ? list.join(', ') : 'Nothing yet';
+const QUIET = '(prefers-reduced-motion: reduce)';
+const watchQuiet = (tell: () => void) => { const media = globalThis.matchMedia?.(QUIET); media?.addEventListener('change', tell); return () => media?.removeEventListener('change', tell); };
+export const lessMotion = () => globalThis.matchMedia?.(QUIET).matches ?? false;
+/** The model's clock. When the device asks for less motion it moves in still steps, once a second. */
+export const useCalm = (t: number) => useSyncExternalStore(watchQuiet, lessMotion, () => false) ? Math.floor(t) : t;
 /** Calls `act` once for every whole beat of the model's clock. */
 export function useBeat(t: number, seconds: number, act: () => void) {
   const beat = Math.floor(t / seconds), last = useRef(beat), latest = useRef(act);
@@ -82,6 +93,42 @@ export const Slide = ({ x, y, w, min, max, by = 1, value, onSlide, label, left, 
     {left && <Words x={x - 34} y={y} at="end" size={20}>{left}</Words>}{right && <Words x={x + w + 34} y={y} at="start" size={20}>{right}</Words>}
   </g>;
 };
+/** A place under the picture for the same buttons at full size, when the picture itself is small. */
+export const BelowContext = createContext<HTMLElement | null>(null);
+export interface DockButton { x: number; y: number; w: number; text: string; label?: string; /** Clearer words where there is no picture around the button. */ alone?: string; on?: boolean; act: () => void }
+export const picks = <T extends string | number>(x: number, y: number, w: number, options: [T, string][], value: T, act: (to: T) => void, name?: string): DockButton[] => options.map(([id, text], i) => ({ x: x + (i - (options.length - 1) / 2) * (w + 8), y, w, text, label: name ? `${name}: ${text}` : text, on: id === value, act: () => act(id) }));
+/** A model's controls. Phones and upright tablets show them under the picture, big enough for fingers, with `say` in words that can be read there. */
+export function Dock({ say: line, buttons = [], slides = [] }: { say: string; buttons?: DockButton[]; slides?: Parameters<typeof Slide>[0][] }) {
+  const below = useContext(BelowContext);
+  return <><g className="sl-on-sheet">{buttons.map((one) => <SheetButton key={one.label ?? one.text} x={one.x} y={one.y} w={one.w} label={one.label} on={one.on} onTap={one.act}>{one.text}</SheetButton>)}{slides.map((one) => <Slide key={one.label} {...one} />)}</g>
+    {below && createPortal(<><p>{line}</p>{slides.map((one) => <label key={one.label}><span>{one.label}</span><input type="range" min={one.min} max={one.max} step={one.by ?? 1} value={one.value} onChange={(event) => one.onSlide(Number(event.target.value))} /></label>)}<div>{buttons.map((one) => <button key={one.label ?? one.text} type="button" aria-label={one.label} aria-pressed={one.on} onClick={one.act}>{one.alone ?? one.text}</button>)}</div></>, below)}</>;
+}
+/** A part of the picture that turns when it is dragged and zooms with two fingers, a wheel, or plus and minus. */
+export function Turner({ label, onTurn, onZoom, children }: { label: string; onTurn: (across: number, down: number) => void; onZoom: (by: number) => void; children: ReactNode }) {
+  const area = useRef<SVGGElement>(null), held = useRef(new Map<number, Point>()), moved = useRef(false), latest = useRef(onZoom);
+  useEffect(() => { latest.current = onZoom; });
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const wheel = (event: WheelEvent) => { event.preventDefault(); latest.current(event.deltaY < 0 ? 1.12 : 1 / 1.12); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+  const at = (event: React.PointerEvent<SVGGElement>) => sheetPoint(event.currentTarget.ownerSVGElement!, event.clientX, event.clientY), lift = (event: React.PointerEvent) => { held.current.delete(event.pointerId); };
+  return <g ref={area} className="ml-turn sl-turn" role="group" tabIndex={0} aria-label={label}
+    onPointerDown={(event) => { if (event.button) return; if (!held.current.size) moved.current = false; held.current.set(event.pointerId, at(event)); if (held.current.size > 1) { moved.current = true; for (const id of held.current.keys()) event.currentTarget.setPointerCapture(id); } }}
+    onPointerMove={(event) => {
+      const before = held.current.get(event.pointerId);
+      if (!before) return;
+      if (!event.buttons) { lift(event); return; }
+      const now = at(event), other = [...held.current].find(([id]) => id !== event.pointerId)?.[1];
+      if (other) onZoom(Math.hypot(now.x - other.x, now.y - other.y) / Math.max(20, Math.hypot(before.x - other.x, before.y - other.y)));
+      else { if (!moved.current && Math.hypot(now.x - before.x, now.y - before.y) < 8) return; if (!moved.current) { moved.current = true; event.currentTarget.setPointerCapture(event.pointerId); } onTurn(now.x - before.x, now.y - before.y); }
+      held.current.set(event.pointerId, now);
+    }} onPointerUp={lift} onPointerCancel={lift}
+    onClickCapture={(event) => { if (moved.current) { event.stopPropagation(); moved.current = false; } }}
+    onKeyDown={(event) => { const way = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -30], ArrowDown: [0, 30] }[event.key]; if (way) { event.preventDefault(); onTurn(way[0], way[1]); } else if (event.key === '+' || event.key === '=') onZoom(1.25); else if (event.key === '-') onZoom(0.8); }}>{children}</g>;
+}
 export const Sun = ({ x, y, r = 40 }: { x: number; y: number; r?: number }) => <g>{Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return <path key={i} d={`M${x + Math.cos(a) * r * 1.2} ${y + Math.sin(a) * r * 1.2} L${x + Math.cos(a) * r * 1.6} ${y + Math.sin(a) * r * 1.6}`} stroke={SUN} strokeWidth={r / 7} strokeLinecap="round" />; })}<circle cx={x} cy={y} r={r} fill={SUN} /></g>;
 export const Cloud = ({ x, y, size = 1, dark }: { x: number; y: number; size?: number; dark?: boolean }) => <g transform={`translate(${x} ${y}) scale(${size})`} fill={dark ? '#8d9dab' : '#fff'} stroke={dark ? '#6f8090' : '#bcd0dc'} strokeWidth={2}><path d="M-62 26 C-92 26 -92 -10 -62 -10 C-60 -42 -14 -50 0 -28 C20 -46 58 -34 56 -6 C86 -6 86 26 58 26 Z" /></g>;
 
