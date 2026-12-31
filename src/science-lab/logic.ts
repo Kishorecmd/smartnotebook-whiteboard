@@ -6,17 +6,38 @@ const tau = Math.PI * 2;
 /* Plants */
 export type Water = 0 | 1 | 2;
 export type Light = 0 | 1 | 2;
-export interface Plant { day: number; height: number; health: number; sprouted: number | null }
-export const SEED: Plant = { day: 0, height: 0, health: 100, sprouted: null };
+/** `green` is how green the leaves are and `stem` how strong the stem is, both out of 100. */
+export interface Plant { day: number; height: number; health: number; green: number; stem: number; sprouted: number | null }
+export const SEED: Plant = { day: 0, height: 0, health: 100, green: 100, stem: 100, sprouted: null };
+// What a leaf and a stem come to in the dark, in shade and in the sun.
+const LEAF_IN = [10, 75, 100], STEM_IN = [15, 70, 100];
+const toward = (now: number, to: number, by: number) => now < to ? Math.min(to, now + by) : Math.max(to, now - by);
 /** One day for a bean plant. A seed sprouts with water even in the dark, but cannot live on without light. */
 export function growDay(plant: Plant, water: Water, light: Light): Plant {
   const day = plant.day + 1;
-  if (plant.sprouted === null) return water && day >= 3 ? { day, height: 1, health: 100, sprouted: day } : { ...plant, day };
-  const age = day - plant.sprouted, dark = light === 0 && age > 6;
-  const health = clamp(plant.health + (water === 0 ? -14 : dark ? -14 : water === 2 ? -6 : 5), 0, 100);
-  // Kept in the dark, a seedling first grows fast, thin and pale as it searches for light.
+  if (plant.sprouted === null) return water && day >= 3 ? { day, height: 1, health: 100, green: [25, 75, 100][light], stem: [30, 70, 90][light], sprouted: day } : { ...plant, day };
+  if (plant.health <= 0) return { ...plant, day };
+  const age = day - plant.sprouted;
+  // In the dark a seedling lives on the food stored in its seed, so it gets weaker from the first day even while it grows taller.
+  const health = clamp(plant.health + (water === 0 ? -14 : light === 0 ? age > 6 ? -14 : -10 : water === 2 ? -6 : 5), 0, 100);
+  // It stretches fast, thin and pale as it searches for light.
   const speed = health < 35 || water === 0 ? 0 : (light === 0 ? age <= 6 ? 1.8 : 0 : light === 1 ? 0.7 : 1.2) * (water === 2 ? 0.5 : 1);
-  return { day, sprouted: plant.sprouted, health, height: Math.min(30, Math.round((plant.height + speed) * 10) / 10) };
+  return { day, sprouted: plant.sprouted, health, green: toward(plant.green, water === 2 ? Math.min(40, LEAF_IN[light]) : LEAF_IN[light], 20), stem: toward(plant.stem, STEM_IN[light], 10), height: Math.min(30, Math.round((plant.height + speed) * 10) / 10) };
+}
+export const leafWord = (plant: Plant) => plant.health < 25 ? 'Brown' : plant.green < 45 ? 'Pale yellow' : plant.green < 90 ? 'Light green' : 'Green';
+export const stemWord = (plant: Plant) => plant.health < 45 ? 'Drooping' : plant.stem < 45 ? 'Thin, weak' : plant.stem < 80 ? 'A little thin' : 'Strong';
+export const healthWord = (plant: Plant) => plant.health <= 0 ? 'Dead' : plant.health < 65 ? 'Weak' : plant.health < 85 || plant.stem < 45 ? 'A little weak' : 'Healthy';
+/** What to write down beside the height, because height alone does not show health. */
+export const plantLooks = (plant: Plant) => plant.sprouted === null ? 'Not sprouted yet' : `Leaves: ${leafWord(plant).toLowerCase()}. Stem: ${stemWord(plant).toLowerCase()}. Health: ${healthWord(plant).toLowerCase()}`;
+/** What the class should notice when two plants are compared. */
+export function plantNote(plants: Plant[], lights: Light[]): string {
+  const up = plants.map((plant, i) => ({ plant, name: `Plant ${i ? 'B' : 'A'}`, dark: lights[i] === 0 })).filter((one) => one.plant.sprouted !== null), dead = up.filter((one) => one.plant.health <= 0);
+  if (dead.length) return dead.map((one) => `${one.name} has died.${one.dark ? ' Without light it could not make food.' : ''}`).join(' ');
+  const [tall, short] = [...up].sort((a, b) => b.plant.height - a.plant.height), stretched = up.filter((one) => one.dark && one.plant.green < 45);
+  const worse = !!short && tall.plant.height > short.plant.height && (tall.plant.health < short.plant.health || tall.plant.green < short.plant.green || tall.plant.stem < short.plant.stem);
+  if (worse) return `${tall.name} is taller, but not healthier. ${stretched.includes(tall) ? 'In the dark a seedling stretches to look for light. It turns pale and weak.' : 'Look at its leaves and stem.'} Height alone does not show health.`;
+  if (stretched.length) return `${stretched.map((one) => one.name).join(' and ')} ${stretched.length > 1 ? 'are' : 'is'} pale and thin. Without light, leaves cannot make food.`;
+  return '';
 }
 
 /* Earth and space */
@@ -95,7 +116,15 @@ const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west
 export const direction = (degrees: number) => WINDS[Math.round(((degrees % 360 + 360) % 360) / 45) % 8];
 
 /* Results */
-export interface Reading { at: string; values: Record<string, number>; unit: string }
+export interface Reading {
+  at: string; values: Record<string, number>; unit: string;
+  /** What was seen beside each number, under the same names. */
+  looks?: Record<string, string>;
+  /** What the class should notice. */
+  note?: string;
+}
+/** A reading that has been written down, with the settings at that moment. */
+export interface Row extends Reading { settings?: Record<string, string> }
 export const average = (list: (number | null)[]): number | null => { const got = list.filter((n): n is number => n !== null); return got.length ? Math.round(got.reduce((sum, n) => sum + n, 0) / got.length * 10) / 10 : null; };
 /** A round number at or above the biggest value, so graph lines fall on easy numbers. */
 export function graphTop(most: number): number {

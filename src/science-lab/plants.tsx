@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { CORAL, GOLD, GREEN, INK, LINE, Sheet, SheetButton, useSteps, Words } from '../maths-lab/kit';
-import { along, growDay, SEED, type Light, type Plant, type Water } from './logic';
+import { CORAL, GOLD, GREEN, INK, LINE, Sheet, SheetButton, Words } from '../maths-lab/kit';
+import { along, growDay, healthWord, leafWord, plantLooks, plantNote, SEED, stemWord, type Light, type Plant, type Water } from './logic';
 import { Labeller, LEAF, Pick, SKY, Slide, SOIL, Sun, Tag, useBeat, useReading, WATER, type Model } from './kit';
+import { useKept, useSettings, useSteps } from './memory';
 
 /** A bean plant drawn from its measurements: 9 units for each cm. */
-export const Bean = ({ plant, pale }: { plant: Plant; pale?: boolean }) => {
-  const { height, health, sprouted, day } = plant, top = -height * 9, green = health < 25 ? '#a58b52' : pale ? '#c9d58a' : LEAF, droop = health < 45 ? 14 : 0, leaves = Math.min(7, Math.floor(height / 3.6));
+const leafColour = (plant: Plant) => plant.health < 25 ? '#a58b52' : plant.green < 45 ? '#d8dc8c' : plant.green < 90 ? '#8cc07a' : LEAF;
+export const Bean = ({ plant }: { plant: Plant }) => {
+  const { height, health, sprouted, day } = plant, pale = plant.green < 45, top = -height * 9, green = leafColour(plant), droop = health < 45 ? 14 : 0, leaves = Math.min(7, Math.floor(height / 3.6));
   if (sprouted === null) return <ellipse cx={0} cy={26} rx={13} ry={9} fill="#c9a06a" stroke={INK} strokeWidth={2} />;
-  return <g><path d={`M0 20 C-22 36 -26 44 -34 52 M0 20 V56 M0 20 C20 36 24 44 34 50`} stroke="#e9dcc3" strokeWidth={4} fill="none" strokeLinecap="round" /><path d={`M0 22 C8 ${top * 0.3} -8 ${top * 0.7} ${droop} ${top}`} stroke={green} strokeWidth={pale ? 5 : 8} fill="none" strokeLinecap="round" />
+  return <g><path d={`M0 20 C-22 36 -26 44 -34 52 M0 20 V56 M0 20 C20 36 24 44 34 50`} stroke="#e9dcc3" strokeWidth={4} fill="none" strokeLinecap="round" /><path d={`M0 22 C8 ${top * 0.3} -8 ${top * 0.7} ${droop} ${top}`} stroke={green} strokeWidth={3 + plant.stem / 20} fill="none" strokeLinecap="round" />
     {Array.from({ length: leaves }, (_, i) => { const y = top * (i + 1) / (leaves + 0.6), way = i % 2 ? 1 : -1; return <ellipse key={i} cx={way * 24} cy={y + droop} rx={pale ? 15 : 24} ry={pale ? 6 : 10} fill={green} stroke={INK} strokeWidth={1.5} transform={`rotate(${way * (droop ? 32 : -22)} ${way * 6} ${y})`} />; })}
     <g transform={`translate(${droop} ${top})`}><ellipse cx={-11} cy={-4} rx={13} ry={7} fill={green} transform="rotate(24)" /><ellipse cx={11} cy={-4} rx={13} ry={7} fill={green} transform="rotate(-24)" /></g>
     {height >= 20 && health > 50 && day < 30 && [0.55, 0.78].map((f, i) => <g key={f} transform={`translate(${i ? 30 : -30} ${top * f})`}>{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cx={0} cy={-8} rx={5} ry={8} fill="#f7f0ff" stroke="#a78bc0" transform={`rotate(${a})`} />)}<circle r={4} fill={GOLD} /></g>)}
@@ -19,24 +20,28 @@ const WATERS: [Water, string][] = [[0, 'No water'], [1, 'Water'], [2, 'Too much'
 const grow: Model = {
   id: 'grow', name: 'Grow a plant', group: 'plants', grades: [2, 7], moves: true,
   ask: 'What will happen if one plant has sunlight and the other is kept in the dark?',
-  stages: ['Germination: the seed takes in water and swells. A root grows down first.', 'Seedling: the shoot pushes up through the soil to find light.', 'Young plant: green leaves make food using sunlight.', 'Flower: the grown plant makes flowers.', 'Fruit: the flowers turn into bean pods with new seeds inside.'],
-  quiz: [['What does a seed need to start growing?', 'Water', ['Sunlight', 'Music', 'Leaves'], 'A seed needs water, air and warmth. It can start growing in the dark soil.'], ['Which part grows out of the seed first?', 'Root', ['Flower', 'Fruit', 'Leaf'], 'The root grows first. It holds the plant and takes in water.'], ['Why does a plant kept in the dark turn pale and weak?', 'It cannot make food', ['It is asleep', 'It is too clean', 'It is too warm'], 'Leaves need light to make food.', 4], ['To test if light matters, what should we change?', 'Only the light', ['Light and water', 'Everything', 'Nothing'], 'In a fair test we change one thing and keep the rest the same.', 5]],
+  stages: ['Germination: the seed takes in water and swells. A root grows down first.', 'Seedling: the shoot pushes up to find light. In the dark it stretches and stays pale and thin.', 'Young plant: in light, green leaves make food. In the dark, a plant uses up its stored food and gets weak.', 'Flower: a healthy plant with light and water makes flowers.', 'Fruit: the flowers turn into bean pods with new seeds inside.'],
+  quiz: [['What does a seed need to start growing?', 'Water', ['Sunlight', 'Music', 'Leaves'], 'A seed needs water, air and warmth. It can start growing in the dark soil.'], ['Which part grows out of the seed first?', 'Root', ['Flower', 'Fruit', 'Leaf'], 'The root grows first. It holds the plant and takes in water.'], ['Why does a plant kept in the dark turn pale and weak?', 'It cannot make food', ['It is asleep', 'It is too clean', 'It is too warm'], 'Leaves need light to make food.', 4], ['After 7 days the plant in the dark is taller. Is it healthier?', 'No, it is pale and weak', ['Yes, taller is healthier', 'Yes, its leaves are greener'], 'It stretched to look for light. Look at the leaves and stem, not only the height.', 3], ['To test if light matters, what should we change?', 'Only the light', ['Light and water', 'Everything', 'Nothing'], 'In a fair test we change one thing and keep the rest the same.', 5]],
   View: ({ t, stage, labels, read }) => {
-    const [set, setSet] = useState<{ water: Water; light: Light }[]>([{ water: 1, light: 2 }, { water: 1, light: 0 }]), [pots, setPots] = useState<Plant[]>([SEED, SEED]);
+    const [set, setSet] = useKept<{ water: Water; light: Light }[]>('set', [{ water: 1, light: 2 }, { water: 1, light: 0 }]), [pots, setPots] = useKept<Plant[]>('pots', [SEED, SEED]);
     const on = (days: number) => setPots((all) => all.map((one, i) => { let next = one; for (let k = 0; k < days; k++) next = growDay(next, set[i].water, set[i].light); return next; })), day = pots[0].day;
     useBeat(t, 1, () => { if (day < 40) on(1); });
     useSteps(stage, (k) => { const to = [3, 6, 14, 22, 32][k - 1]; setPots(set.map((one) => { let next = SEED; while (next.day < to) next = growDay(next, one.water, one.light); return next; })); });
-    useReading(read, `Day ${day}`, { 'Plant A': pots[0].height, 'Plant B': pots[1].height }, 'cm');
-    return <Sheet label={`Day ${day}. Plant A is ${pots[0].height} cm. Plant B is ${pots[1].height} cm.`}>
+    useSettings(Object.fromEntries(set.map((one, i) => [`Plant ${i ? 'B' : 'A'}`, `${WATERS[one.water][1]}, ${LIGHTS[one.light][1].toLowerCase()}`])));
+    useReading(read, `Day ${day}`, { 'Plant A': pots[0].height, 'Plant B': pots[1].height }, 'cm', { looks: { 'Plant A': plantLooks(pots[0]), 'Plant B': plantLooks(pots[1]) }, note: plantNote(pots, set.map((one) => one.light)) });
+    return <Sheet label={`Day ${day}. ${pots.map((one, i) => `Plant ${i ? 'B' : 'A'} is ${one.height} cm. ${plantLooks(one)}.`).join(' ')}`}>
       {pots.map((plant, i) => { const x = i * 500, { light, water } = set[i]; return <g key={i} transform={`translate(${x} 0)`}>
-        <rect x={12} y={8} width={476} height={398} rx={22} fill={['#5d6573', '#c3d3da', SKY][light]} />{light > 0 && <g opacity={light === 1 ? 0.45 : 1}><Sun x={212} y={48} r={21} /></g>}
+        <rect x={12} y={8} width={476} height={398} rx={22} fill={['#5d6573', '#c3d3da', SKY][light]} />{light > 0 && <g opacity={light === 1 ? 0.45 : 1}><Sun x={306} y={46} r={20} /></g>}
         <path d="M192 340 H308 L296 402 H204 Z" fill="#d5dde0" opacity={0.65} stroke={INK} strokeWidth={3} /><path d="M196 350 H304 L294 400 H206 Z" fill={SOIL} opacity={0.75} />{water === 2 && <path d="M196 348 H304 L302 356 H198 Z" fill={WATER} />}
-        <g transform="translate(250 340)"><Bean plant={plant} pale={light === 0} /></g>
+        <g transform="translate(250 340)"><Bean plant={plant} /></g>
         <g>{Array.from({ length: 7 }, (_, k) => <g key={k}><path d={`M352 ${340 - k * 45} h18`} stroke={light ? INK : '#fff'} strokeWidth={3} /><Words x={378} y={340 - k * 45} at="start" size={20} colour={light ? INK : '#fff'}>{k * 5}</Words></g>)}<path d="M352 340 V70" stroke={light ? INK : '#fff'} strokeWidth={3} /><Words x={378} y={44} at="start" size={18} colour={light ? INK : '#fff'}>cm</Words></g>
-        <rect x={24} y={20} width={150} height={74} rx={14} fill="#fff" /><Words x={99} y={42} size={24}>{`Plant ${i ? 'B' : 'A'}`}</Words><Words x={99} y={72} size={24} colour={GREEN}>{`${plant.height} cm`}</Words>
-        {labels && plant.sprouted !== null && plant.health < 45 && <Words x={104} y={236} size={20} colour={light ? CORAL : '#ffd2c8'}>{plant.health < 1 ? 'It has died.' : 'It is weak.'}</Words>}
+        <rect x={22} y={18} width={172} height={plant.sprouted === null ? 74 : 184} rx={14} fill="#fff" /><Words x={108} y={39} size={22}>{`Plant ${i ? 'B' : 'A'}`}</Words><Words x={108} y={69} size={25} colour={GREEN}>{`${plant.height} cm`}</Words>
+        {plant.sprouted !== null && <>
+          <path d="M32 90 H184" stroke={LINE} strokeWidth={2} /><ellipse cx={46} cy={110} rx={14} ry={8} fill={leafColour(plant)} stroke={INK} strokeWidth={1.5} transform="rotate(-20 46 110)" />{labels && <Words x={68} y={111} at="start" size={18}>{leafWord(plant)}</Words>}
+          <path d="M46 130 V158" stroke={leafColour(plant)} strokeWidth={3 + plant.stem / 12} strokeLinecap="round" />{labels && <Words x={68} y={145} at="start" size={18}>{stemWord(plant)}</Words>}
+          <path d="M46 191 C22 174 34 160 46 171 C58 160 70 174 46 191Z" fill={{ Healthy: GREEN, 'A little weak': GOLD, Weak: CORAL, Dead: CORAL }[healthWord(plant)]} />{labels && <Words x={68} y={179} at="start" size={18}>{healthWord(plant)}</Words>}</>}
         <Pick x={250} y={434} w={112} name={`Plant ${i ? 'B' : 'A'}`} options={WATERS} value={water} onPick={(to) => setSet(set.map((one, k) => k === i ? { ...one, water: to } : one))} /><Pick x={250} y={490} w={112} name={`Plant ${i ? 'B' : 'A'}`} options={LIGHTS} value={light} onPick={(to) => setSet(set.map((one, k) => k === i ? { ...one, light: to } : one))} /></g>; })}
-      <rect x={436} y={100} width={128} height={104} rx={16} fill="#fff" stroke={LINE} strokeWidth={3} /><Words x={500} y={126} size={26}>{`Day ${day}`}</Words><SheetButton x={500} y={172} w={112} on onTap={() => { if (day < 40) on(1); }}>Next day</SheetButton>
+      <rect x={436} y={214} width={128} height={104} rx={16} fill="#fff" stroke={LINE} strokeWidth={3} /><Words x={500} y={240} size={26}>{`Day ${day}`}</Words><SheetButton x={500} y={286} w={112} on onTap={() => { if (day < 40) on(1); }}>Next day</SheetButton>
     </Sheet>;
   },
 };
@@ -60,7 +65,8 @@ const photosynthesis: Model = {
   stages: ['Roots take in water. It travels up the stem to the leaves.', 'Carbon dioxide from the air goes in through tiny holes in the leaf.', 'The green part of the leaf, chlorophyll, traps sunlight.', 'With light, the leaf turns water and carbon dioxide into sugar: food for the plant.', 'Oxygen goes out into the air. People and animals breathe it.'],
   quiz: [['What does a leaf need to make food?', 'Light, water and carbon dioxide', ['Soil and stones', 'Oxygen and sugar', 'Only water'], 'This is called photosynthesis.'], ['Which gas do leaves give out when they make food?', 'Oxygen', ['Carbon dioxide', 'Steam', 'Smoke'], 'We breathe in the oxygen.'], ['What gives leaves their green colour?', 'Chlorophyll', ['Sugar', 'Soil', 'Oxygen'], 'Chlorophyll traps light.'], ['What happens to this work at night?', 'It stops', ['It gets faster', 'It stays the same', 'It makes light'], 'Without light, a leaf cannot make food.']],
   View: ({ t, stage, labels, read }) => {
-    const [light, setLight] = useState(3), rate = light * 4, flow = (n: number, speed: number, k: number) => (t * speed + k / n) % 1, all = stage === 0;
+    const [light, setLight] = useKept('light', 3), rate = light * 4, flow = (n: number, speed: number, k: number) => (t * speed + k / n) % 1, all = stage === 0;
+    useSettings({ Sunlight: ['Dark', 'Dim light', 'Cloudy', 'Sunny', 'Bright sun'][light] });
     useReading(read, ['Dark', 'Dim light', 'Cloudy', 'Sunny', 'Bright sun'][light], { 'Oxygen bubbles': rate }, 'bubbles a minute');
     const stream = (key: string, path: [number, number][], text: string, fill: string, n: number, speed: number) => Array.from({ length: n }, (_, k) => { const p = along(path, flow(n, speed, k)); return <g key={key + k} transform={`translate(${p.x} ${p.y})`}><circle r={18} fill={fill} stroke={INK} strokeWidth={2} /><Words x={0} y={1} size={14}>{text}</Words></g>; });
     return <Sheet label="A leaf making food">
