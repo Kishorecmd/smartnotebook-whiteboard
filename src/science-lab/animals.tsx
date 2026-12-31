@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { say } from '../games/feedback';
 import { GOLD, GREEN, INK, LINE, PALE, Picture, Sheet, Tap, Words } from '../maths-lab/kit';
 import { Orderer, LEAF, Pick, sorter, WATER, type Ask, type Model, type Orderable } from './kit';
+import { useKept } from './memory';
 
 /* Pictures for stages that have no good emoji. Each fits a 100 by 100 box around 0,0. */
 const Eggs = <g><path d="M-44 14 C-20 -34 34 -34 44 4 C18 34 -20 34 -44 14Z" fill={LEAF} stroke={INK} strokeWidth={2.5} />{[-14, 0, 14].map((x, i) => <ellipse key={x} cx={x} cy={i % 2 ? -8 : 4} rx={5} ry={7} fill="#fff8dc" stroke={INK} strokeWidth={1.5} />)}</g>;
@@ -22,7 +23,7 @@ const big = (pic: string | ReactNode, size: number) => typeof pic === 'string' ?
 const cycle = (one: { id: string; name: string; grades: Model['grades']; ask: string; cards: Orderable[]; quiz: Ask[]; seed: number; line?: boolean }): Model => ({
   id: one.id, name: one.name, group: 'animals', grades: one.grades, moves: true, auto: true, ask: one.ask, stages: one.cards.map((card) => card.say), quiz: one.quiz,
   View: function Cycle({ t, stage, labels }) {
-    const [mode, setMode] = useState<'watch' | 'order'>('watch'), [look, setLook] = useState<number | null>(null), n = one.cards.length, now = look ?? stage - 1, spot = (i: number) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return { x: 500 + Math.cos(a) * 370, y: 262 + Math.sin(a) * 170 }; };
+    const [mode, setMode] = useKept<'watch' | 'order'>('mode', 'watch'), [look, setLook] = useKept<number | null>('look', null), n = one.cards.length, now = look ?? stage - 1, spot = (i: number) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return { x: 500 + Math.cos(a) * 370, y: 262 + Math.sin(a) * 170 }; };
     const [was, setWas] = useState(stage);
     if (was !== stage) { setWas(stage); setLook(null); }
     const modes = (x: number, w: number) => <Pick x={x} y={26} w={w} options={[['watch', 'Watch'], ['order', 'Put in order']]} value={mode} onPick={setMode} />;
@@ -50,7 +51,7 @@ const human = cycle({ id: 'human', name: 'Growing up', grades: [2, 6], seed: 9, 
 
 const SOUNDS: [string, string, string][] = [['🐄', 'cow', 'moo'], ['🐕', 'dog', 'bow wow'], ['🐈', 'cat', 'meow'], ['🐑', 'sheep', 'baa'], ['🦆', 'duck', 'quack'], ['🐓', 'cock', 'cock-a-doodle-doo'], ['🐘', 'elephant', 'trumpet'], ['🦁', 'lion', 'roar']];
 const sounds: Model = { id: 'sounds', name: 'Animal sounds', group: 'animals', grades: [0, 1], ask: 'Which animal can you hear?', stages: [], quiz: SOUNDS.slice(0, 5).map(([, name, noise], i) => [`Which animal says “${noise}”?`, name, SOUNDS.filter((_, k) => k !== i).slice(0, 5).map((one) => one[1]), `The ${name} says ${noise}.`] as Ask),
-  View: ({ labels }) => { const [on, setOn] = useState(-1); return <Sheet label="Animals to tap">{SOUNDS.map(([pic, name, noise], i) => { const x = 130 + i % 4 * 247, y = 130 + Math.floor(i / 4) * 250; return <Tap key={name} label={name} on={on === i} onTap={() => { setOn(i); say(name === 'elephant' ? 'The elephant trumpets!' : name === 'lion' ? 'The lion roars!' : `The ${name} says ${noise}!`); }}><rect x={x - 112} y={y - 112} width={224} height={230} rx={28} fill={on === i ? '#fbe8bd' : PALE} stroke={on === i ? GOLD : LINE} strokeWidth={4} /><g transform={`translate(${x} ${y - 22})`}><Picture size={112}>{pic}</Picture></g>{labels && <Words x={x} y={y + 62} size={28}>{name}</Words>}{on === i && <Words x={x} y={y + 95} size={22} colour={GREEN}>{noise}</Words>}</Tap>; })}</Sheet>; } };
+  View: ({ labels }) => { const [on, setOn] = useKept('on', -1); return <Sheet label="Animals to tap">{SOUNDS.map(([pic, name, noise], i) => { const x = 130 + i % 4 * 247, y = 130 + Math.floor(i / 4) * 250; return <Tap key={name} label={name} on={on === i} onTap={() => { setOn(i); say(name === 'elephant' ? 'The elephant trumpets!' : name === 'lion' ? 'The lion roars!' : `The ${name} says ${noise}!`); }}><rect x={x - 112} y={y - 112} width={224} height={230} rx={28} fill={on === i ? '#fbe8bd' : PALE} stroke={on === i ? GOLD : LINE} strokeWidth={4} /><g transform={`translate(${x} ${y - 22})`}><Picture size={112}>{pic}</Picture></g>{labels && <Words x={x} y={y + 62} size={28}>{name}</Words>}{on === i && <Words x={x} y={y + 95} size={22} colour={GREEN}>{noise}</Words>}</Tap>; })}</Sheet>; } };
 
 const living = sorter({ id: 'living', name: 'Living or not', group: 'animals', grades: [0, 3], ask: 'Is it alive? How do you know?', bins: [{ name: 'Living', fill: '#e2f1e2' }, { name: 'Not living', fill: '#eceff2' }],
   things: [{ name: 'Dog', pic: '🐕', bin: 0, why: 'A dog eats, breathes, moves and grows.' }, { name: 'Ball', pic: '⚽', bin: 1, why: 'A ball moves only when we push it.' }, { name: 'Tree', pic: '🌳', bin: 0, why: 'A tree is alive. It grows and makes seeds.' }, { name: 'Car', pic: '🚗', bin: 1, why: 'A car moves, but it does not eat, grow or have babies.' }, { name: 'Bird', pic: '🐦', bin: 0, why: 'A bird breathes, eats and lays eggs.' }, { name: 'Book', pic: '📕', bin: 1, why: 'A book does not grow or breathe.' }, { name: 'Fish', pic: '🐟', bin: 0, why: 'A fish breathes with gills and grows.' }],

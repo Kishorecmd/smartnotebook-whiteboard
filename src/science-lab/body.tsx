@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { CORAL, GREEN, INK, Sheet, Words } from '../maths-lab/kit';
 import { along } from './logic';
 import { Labeller, Pick, SKIN, sorter, Tag, useReading, type Model, type Spot } from './kit';
+import { useKept, useSettings } from './memory';
 
 /** A child standing with arms a little away from the body, 480 tall, centred on x = 0. */
 const Child = ({ see }: { see?: boolean }) => <g opacity={see ? 0.5 : 1}>
@@ -21,8 +21,8 @@ const heart: Model = { id: 'heart', name: 'Heart and blood', group: 'body', grad
   stages: ['The heart is a strong muscle. It pumps blood all day and all night.', 'Blood goes to the lungs and picks up oxygen.', 'It comes back to the heart, which pumps it round the body.', 'The body uses the oxygen. The blood returns to the heart, and the journey starts again.'],
   quiz: [['What does the heart do?', 'Pumps blood', ['Digests food', 'Helps us think', 'Makes bones'], 'It pushes blood all round the body.'], ['What happens to your pulse when you run?', 'It gets faster', ['It stops', 'It gets slower', 'Nothing'], 'Your muscles need more oxygen, so the heart beats faster.'], ['What does blood pick up in the lungs?', 'Oxygen', ['Food', 'Water', 'Sugar'], 'Blood carries oxygen to every part of the body.'], ['Which tubes carry blood?', 'Blood vessels', ['Nerves', 'Bones', 'Muscles'], 'Arteries carry blood away from the heart. Veins bring it back.', 6]],
   View: ({ t, stage, labels, read }) => {
-    const [pace, setPace] = useState<Pace>('rest'), bpm = { rest: 85, walk: 110, run: 150 }[pace], beat = (t * bpm / 60) % 1, pump = 1 + (beat < 0.25 ? Math.sin(beat * 4 * Math.PI) * 0.1 : 0), speed = bpm / 900;
-    useReading(read, PACES.find((one) => one[0] === pace)![1], { 'Heartbeats': bpm }, 'beats a minute');
+    const [pace, setPace] = useKept<Pace>('pace', 'rest'), bpm = { rest: 85, walk: 110, run: 150 }[pace], beat = (t * bpm / 60) % 1, pump = 1 + (beat < 0.25 ? Math.sin(beat * 4 * Math.PI) * 0.1 : 0), speed = bpm / 900;
+    useSettings({ Activity: PACES.find((one) => one[0] === pace)![1] }); useReading(read, PACES.find((one) => one[0] === pace)![1], { 'Heartbeats': bpm }, 'beats a minute');
     const lungs: [number, number][] = [[500, 235], [430, 200], [380, 110], [500, 60], [620, 110], [570, 200], [500, 235]], round: [number, number][] = [[500, 250], [610, 290], [700, 380], [500, 450], [300, 380], [390, 290], [500, 250]];
     const flow = (path: [number, number][], n: number, tint: (f: number) => string, show: boolean) => show && Array.from({ length: n }, (_, k) => { const f = (t * speed + k / n) % 1, p = along(path, f); return <ellipse key={k} cx={p.x} cy={p.y} rx={10} ry={8} fill={tint(f)} stroke="#fff" strokeWidth={2} />; });
     const RED = '#d2392f', DARK = '#6d5aa8', line = (path: [number, number][]) => path.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
@@ -40,8 +40,8 @@ const lungs: Model = { id: 'lungs', name: 'Breathing', group: 'body', grades: [4
   stages: ['Breathe in: the diaphragm moves down and the lungs fill with air.', 'Oxygen passes from the air into the blood.', 'Breathe out: the diaphragm moves up and pushes the air out.', 'The air we breathe out has more carbon dioxide and less oxygen.'],
   quiz: [['Which organs fill with air when you breathe in?', 'Lungs', ['Stomach', 'Kidneys', 'Brain'], 'You have two lungs in your chest.'], ['Which gas does your body need from the air?', 'Oxygen', ['Carbon dioxide', 'Smoke', 'Steam'], 'Oxygen passes into the blood.'], ['What does the diaphragm do when you breathe in?', 'It moves down', ['It moves up', 'It stops', 'It turns round'], 'This makes room for the lungs to fill.', 5]],
   View: ({ t, stage, labels, read }) => {
-    const [pace, setPace] = useState<Pace>('rest'), rate = { rest: 20, walk: 28, run: 45 }[pace], turn = (t * rate / 60) % 1, full = t ? (1 - Math.cos(turn * Math.PI * 2)) / 2 : stage === 1 || stage === 2 ? 1 : 0, inward = t ? turn < 0.5 : stage === 1 || stage === 2;
-    useReading(read, PACES.find((one) => one[0] === pace)![1], { Breaths: rate }, 'breaths a minute');
+    const [pace, setPace] = useKept<Pace>('pace', 'rest'), rate = { rest: 20, walk: 28, run: 45 }[pace], turn = (t * rate / 60) % 1, full = t ? (1 - Math.cos(turn * Math.PI * 2)) / 2 : stage === 1 || stage === 2 ? 1 : 0, inward = t ? turn < 0.5 : stage === 1 || stage === 2;
+    useSettings({ Activity: PACES.find((one) => one[0] === pace)![1] }); useReading(read, PACES.find((one) => one[0] === pace)![1], { Breaths: rate }, 'breaths a minute');
     const lung = (way: number) => <path transform={`translate(${500 + way * 78} 268) scale(${way * (0.82 + full * 0.18)} ${0.86 + full * 0.14})`} d="M-44 -118 C10 -140 66 -60 74 60 C78 116 20 118 -34 96 C-52 60 -54 -40 -44 -118Z" fill="#ef9d97" stroke={INK} strokeWidth={4} />;
     return <Sheet label={inward ? 'Breathing in' : 'Breathing out'}><rect x={200} y={6} width={600} height={456} rx={24} fill="#eef5f8" /><path d="M392 130 Q330 150 316 460 H684 Q670 150 608 130 L540 112 V20 H460 V112Z" fill={SKIN} opacity={0.45} />
       <path d="M500 24 V150 M500 150 L440 196 M500 150 L560 196" stroke="#8fb7ca" strokeWidth={24} fill="none" strokeLinecap="round" />{lung(1)}{lung(-1)}<path d={`M360 ${396 + full * 22} Q500 ${330 + full * 78} 640 ${396 + full * 22}`} stroke="#b5533f" strokeWidth={14} fill="none" strokeLinecap="round" />

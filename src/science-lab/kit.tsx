@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { playRight, playTryAgain, say } from '../games/feedback';
 import { seeded, shuffle } from '../games/random';
 import type { Point } from '../types';
 import type { Grade } from '../maths-lab/logic';
-import { CORAL, GOLD, GREEN, INK, LINE, Movable, moveTo, PALE, Picture, Sheet, SheetButton, sheetPoint, useSteps, Words } from '../maths-lab/kit';
+import { CORAL, GOLD, GREEN, INK, LINE, Movable, moveTo, PALE, Picture, Sheet, SheetButton, sheetPoint, Words } from '../maths-lab/kit';
 import { clamp, type Reading } from './logic';
+import { MemoryContext, useKept, usePaused, useSettings, useSteps } from './memory';
 
 export type Group = 'plants' | 'animals' | 'body' | 'space' | 'weather' | 'materials' | 'forces' | 'energy' | 'environment' | 'measure' | 'experiment';
 export interface ViewProps {
@@ -34,29 +35,35 @@ export interface Model {
 
 export const SKY = '#d8ecf7', SOIL = '#8a5f3c', LEAF = '#4f9d55', WATER = '#5aa9dc', SUN = '#f7c640', SKIN = '#c98f63';
 
-export function useReading(read: ViewProps['read'], at: string, values: Record<string, number>, unit: string) {
-  const text = JSON.stringify({ at, values, unit });
-  useEffect(() => { read(JSON.parse(text) as Reading); return () => read(null); }, [read, text]);
+/** `more` is what the numbers alone do not show. With no numbers yet, there is nothing to record. */
+export function useReading(read: ViewProps['read'], at: string, values: Record<string, number>, unit: string, more: Pick<Reading, 'looks' | 'note'> = {}) {
+  const text = Object.keys(values).length ? JSON.stringify({ at, values, unit, ...more }) : 'null';
+  const memory = useContext(MemoryContext)?.memory;
+  useEffect(() => { const now = JSON.parse(text) as Reading | null; if (memory) memory.reading = now; read(now); return () => read(null); }, [read, text, memory]);
 }
+/** A list of names for a report. */
+export const named = (list: string[]) => list.length ? list.join(', ') : 'Nothing yet';
 /** Calls `act` once for every whole beat of the model's clock. */
 export function useBeat(t: number, seconds: number, act: () => void) {
   const beat = Math.floor(t / seconds), last = useRef(beat), latest = useRef(act);
   useEffect(() => { latest.current = act; });
   useEffect(() => { if (beat > last.current) latest.current(); last.current = beat; }, [beat]);
 }
-/** A short event, such as a ball falling, that runs from 0 to 1 when started. */
-export function useRun(pace: number): { part: number | null; start: (seconds: number, done?: () => void) => void; stop: () => void } {
-  const [part, setPart] = useState<number | null>(null), frame = useRef(0), speed = useRef(pace);
-  useEffect(() => { speed.current = pace; }, [pace]);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  const stop = useCallback(() => { cancelAnimationFrame(frame.current); setPart(null); }, []);
-  const start = useCallback((seconds: number, done?: () => void) => {
-    cancelAnimationFrame(frame.current);
-    let gone = 0, before = performance.now();
-    const go = (now: number) => { gone += Math.min(120, Math.max(0, now - before)) / 1000 * speed.current; before = now; const f = Math.min(1, gone / seconds); setPart(f); if (f < 1) frame.current = requestAnimationFrame(go); else done?.(); };
-    setPart(0); frame.current = requestAnimationFrame(go);
-  }, []);
-  return { part, start, stop };
+/** A short event, such as a ball falling, that runs from 0 to 1 when started. It waits while the model is out of sight. */
+export function useRun(pace: number, done?: () => void): { part: number | null; start: (seconds: number) => void; stop: () => void } {
+  const [run, setRun] = useKept<{ part: number; seconds: number; go: number } | null>('run', null), paused = usePaused(), latest = useRef({ pace, done, run });
+  useEffect(() => { latest.current = { pace, done, run }; });
+  const going = !!run && run.part < 1 && !paused, go = run?.go;
+  useEffect(() => {
+    if (!going) return;
+    const { part, seconds } = latest.current.run!;
+    let frame = 0, gone = part * seconds, before = performance.now();
+    const tick = (now: number) => { gone += Math.min(120, Math.max(0, now - before)) / 1000 * latest.current.pace; before = now; const next = Math.min(1, gone / seconds); setRun((old) => old && { ...old, part: next }); if (next < 1) frame = requestAnimationFrame(tick); else latest.current.done?.(); };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [going, go, setRun]);
+  const start = useCallback((seconds: number) => setRun((old) => ({ part: 0, seconds, go: (old?.go ?? 0) + 1 })), [setRun]), stop = useCallback(() => setRun(null), [setRun]);
+  return { part: run?.part ?? null, start, stop };
 }
 
 /** A label with a line to the thing it names. */
@@ -89,7 +96,7 @@ const Caption = ({ w, children }: { w: number; children: string }) => {
 /** Children drag each picture to where it belongs. Each step of the lab places one with its reason. */
 export function Sorter({ stage, bins, things }: { stage: number; bins: { name: string; pic?: string; fill: string }[]; things: Sortable[] }) {
   const n = things.length, gap = 960 / n, home = (id: number) => ({ x: 20 + gap * (id + 0.5), y: 430 }), wide = 960 / bins.length, card = Math.min(124, gap - 8, wide / 2 - 10), fit = Math.floor((wide - 8) / (card + 4));
-  const [list, setList] = useState(() => things.map((_, id) => ({ id, done: false, ...home(id) }))), [word, setWord] = useState<{ text: string; good: boolean } | null>(null);
+  const [list, setList] = useKept('list', () => things.map((_, id) => ({ id, done: false, ...home(id) }))), [word, setWord] = useKept<{ text: string; good: boolean } | null>('word', null);
   const seat = (id: number) => { const same = things.map((one, i) => ({ bin: one.bin, i })).filter((one) => one.bin === things[id].bin), k = same.findIndex((one) => one.i === id), across = Math.min(fit, same.length); return { x: 20 + wide * (things[id].bin + 0.5) + (k % across - (across - 1) / 2) * (card + 4), y: 135 + Math.floor(k / across) * 101, done: true }; };
   const place = (id: number) => { setList((all) => moveTo(all, id, seat(id))); setWord({ text: things[id].why, good: true }); };
   const drop = (id: number, at: Point) => {
@@ -99,6 +106,7 @@ export function Sorter({ stage, bins, things }: { stage: number; bins: { name: s
     if (bin >= 0) { setWord({ text: `Not there. Think about the ${things[id].name.toLowerCase()} again.`, good: false }); playTryAgain(); }
   };
   useSteps(stage, (k) => { if (k <= n) place(k - 1); });
+  useSettings({ Sorted: `${list.filter((one) => one.done).length} of ${n}` });
   return <Sheet label="Pictures to sort">
     {bins.map((bin, i) => <g key={bin.name}><rect x={24 + wide * i} y={12} width={wide - 8} height={330} rx={22} fill={bin.fill} stroke={LINE} strokeWidth={2} /><Words x={20 + wide * (i + 0.5)} y={48} size={Math.min(26, wide / (bin.name.length + 4) / 0.58)}>{bin.pic ? `${bin.pic} ${bin.name}` : bin.name}</Words></g>)}
     <Words x={500} y={366} size={22} colour={word?.good === false ? CORAL : GREEN}>{word?.text ?? 'Drag each picture to where it belongs.'}</Words>
@@ -111,7 +119,7 @@ export interface Orderable { name: string; pic: string | ReactNode; say: string;
 export function Orderer({ stage, cards, seed, note, round, top }: { stage: number; cards: Orderable[]; seed: number; note?: string; round?: boolean; top?: ReactNode }) {
   const n = cards.length, gap = 960 / n, w = Math.min(170, gap - 34), x = (i: number) => 20 + gap * (i + 0.5);
   const [start] = useState(() => { let order = shuffle(cards.map((_, i) => i), seeded(seed)); if (order.every((one, i) => one === i)) order = [...order.slice(1), order[0]]; return order; });
-  const [list, setList] = useState(() => start.map((id, i) => ({ id, slot: null as number | null, x: x(i), y: 405, home: i }))), [word, setWord] = useState('');
+  const [list, setList] = useKept('list', () => start.map((id, i) => ({ id, slot: null as number | null, x: x(i), y: 405, home: i }))), [word, setWord] = useKept('word', '');
   const put = <T extends { home: number }>(one: T, slot: number | null) => ({ ...one, slot, x: slot === null ? x(one.home) : x(slot), y: slot === null ? 405 : 140 });
   const drop = (id: number, at: Point) => {
     const mine = list.find((one) => one.id === id)!, slot = at.y < 265 ? clamp(Math.floor((at.x - 20) / gap), 0, n - 1) : null, there = slot === null ? undefined : list.find((one) => one.slot === slot && one.id !== id);
@@ -121,6 +129,7 @@ export function Orderer({ stage, cards, seed, note, round, top }: { stage: numbe
   };
   useSteps(stage, (k) => setList((all) => { const there = all.find((one) => one.slot === k - 1 && one.id !== k - 1); return all.map((one) => one.id === k - 1 ? put(one, k - 1) : one === there ? put(one, null) : one); }));
   const full = list.every((one) => one.slot !== null), right = full && list.every((one) => one.slot === one.id);
+  useSettings({ 'In the right place': `${list.filter((one) => one.slot === one.id).length} of ${n}` });
   return <Sheet label={right ? 'The cards are in order' : 'Cards to put in order'}>
     {cards.map((_, i) => <g key={i}><rect x={x(i) - w / 2 - 4} y={48} width={w + 8} height={184} rx={20} fill={PALE} stroke={LINE} strokeWidth={3} strokeDasharray="10 8" />{!top && <Words x={x(i)} y={26} size={24}>{i + 1}</Words>}{i < n - 1 && <path d={`M${x(i) + w / 2 + 8} 140 H${x(i + 1) - w / 2 - 14} m-9 -9 l9 9 l-9 9`} stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" />}</g>)}
     {top}
@@ -135,7 +144,7 @@ export interface Spot { name: string; x: number; y: number; at: [number, number]
 /** Name cards are dragged to boxes that point at the parts of a drawing. */
 export function Labeller({ stage, labels, spots, seed, children }: { stage: number; labels: boolean; spots: Spot[]; seed: number; children: ReactNode }) {
   const [order] = useState(() => shuffle(spots.map((_, i) => i), seeded(seed))), tall = Math.min(74, 440 / spots.length), home = (id: number) => ({ x: 112, y: 62 + order.indexOf(id) * tall });
-  const [list, setList] = useState(() => spots.map((_, id) => ({ id, done: false, ...home(id) }))), [word, setWord] = useState<string>('Drag each name to its place.');
+  const [list, setList] = useKept('list', () => spots.map((_, id) => ({ id, done: false, ...home(id) }))), [word, setWord] = useKept<string>('word', 'Drag each name to its place.');
   const place = (id: number) => { setList((all) => moveTo(all, id, { x: spots[id].x, y: spots[id].y, done: true })); setWord(''); };
   const drop = (id: number, at: Point) => {
     if (at.x < 240) { setList((all) => moveTo(all, id, { ...home(id), done: false })); return; }
@@ -144,6 +153,7 @@ export function Labeller({ stage, labels, spots, seed, children }: { stage: numb
     setList((all) => moveTo(all, id, { ...home(id), done: false })); setWord('Not there. Try another place.'); playTryAgain();
   };
   useSteps(stage, (k) => { if (k <= spots.length) place(k - 1); });
+  useSettings({ 'Names placed': `${list.filter((one) => one.done).length} of ${spots.length}` });
   const open = spots.map((_, id) => labels || list[id].done);
   return <Sheet label="A drawing to label">
     <rect x={10} y={10} width={204} height={500} rx={20} fill={PALE} />{children}
@@ -156,6 +166,6 @@ export const sorter = (one: Omit<Model, 'stages' | 'View'> & { bins: { name: str
 
 /** A value that the clock moves along and a slider can also set. It goes round again after `length`. */
 export function useSyncedTime(t: number, perSecond: number, length: number, from: number): [number, (to: number) => void] {
-  const [base, setBase] = useState({ value: from, t: 0 }), now = base.value + (t - base.t) * perSecond;
+  const [base, setBase] = useKept('base', { value: from, t: 0 }), now = base.value + (t - base.t) * perSecond;
   return [((now % length) + length) % length, (to: number) => setBase({ value: to, t })];
 }
