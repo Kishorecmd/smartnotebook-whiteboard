@@ -3,7 +3,8 @@ import { useClassroomWeather } from './weather';
 import { playRight, playTryAgain } from '../games/feedback';
 import { sample } from '../games/random';
 import { between, CASH, cashFor, choose, clockText, DAYS, MONTHS, timeInWords } from './logic';
-import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, PALE, Picture, Sheet, SheetButton, sheetPoint, Tap, tool, useSteps, Words, type Thing } from './kit';
+import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, PALE, Sheet, SheetButton, sheetPoint, Tap, tool, useSteps, Words, type Thing } from './kit';
+import { Picture } from './pictures';
 
 /* Balance */
 

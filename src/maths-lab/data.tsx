@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { sample } from '../games/random';
 import { between, choose } from './logic';
-import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, Picture, Sheet, SheetButton, sheetPoint, Tap, tool, useSteps, Words } from './kit';
+import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, Sheet, SheetButton, sheetPoint, Tap, tool, useSteps, Words } from './kit';
+import { Picture } from './pictures';
 
 const TOPICS: [title: string, rows: [string, string][]][] = [['Favourite fruit', [['🥭', 'Mango'], ['🍌', 'Banana'], ['🍎', 'Apple'], ['🍇', 'Grapes'], ['🍉', 'Watermelon']]], ['How we come to school', [['🚌', 'Bus'], ['🚲', 'Cycle'], ['🚶', 'Walk'], ['🚗', 'Car'], ['🛺', 'Auto']]], ['Favourite pet', [['🐶', 'Dog'], ['🐱', 'Cat'], ['🐟', 'Fish'], ['🦜', 'Parrot'], ['🐰', 'Rabbit']]]];
 const VIEWS = ['Tally', 'Pictures', 'Bars'];
