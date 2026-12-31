@@ -7,6 +7,8 @@ export const GRADES = ['Pre-KG', 'LKG', 'UKG', 'Grade 1', 'Grade 2', 'Grade 3', 
 
 export interface Question<D = unknown> {
   ask: string;
+  /** What to do with the picture, shown under the question. */
+  how?: string;
   answer: string;
   /** Tapped instead of typed, when the answer is not a plain number. */
   choices?: string[];

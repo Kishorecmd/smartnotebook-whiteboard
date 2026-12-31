@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { seeded } from '../games/random';
 import { areaAndPerimeter, cashFor, clockText, columnSteps, cubeNet, expanded, GRADES, gradeFromName, indian, inWords, longDivide, longMultiply, right, roundTo, simplest, SOLIDS, timeInWords, triangleFacts, triangleWith, valueOf, working, type Grade } from './logic';
 import { quizFor, TOOLS, toolsFor } from './tools';
+import { art, ART, withPictures } from './pictures';
 
 describe('maths rules', () => {
   it('writes and says numbers the Indian way', () => {
@@ -106,4 +107,10 @@ describe('activities', () => {
     for (let grade = 0; grade < 8; grade++) { const quiz = quizFor(grade as Grade, 10, 5); expect(quiz).toHaveLength(10); expect(quiz.every(({ tool }) => toolsFor(grade as Grade).includes(tool))).toBe(true); }
     expect(new Set(quizFor(7, 10, 5).map(({ tool }) => tool.id)).size).toBe(10);
   });
+});
+
+describe('pictures', () => {
+  it('has a drawing for every symbol', () => { for (const [symbol, name] of Object.entries(ART)) expect(art(name), `${symbol} ${name}`).toBeTruthy(); });
+  it('has the basket, leaves and tool drawings', () => { for (const name of ['basket', 'leaf', 'monstera', 'tool-pen', 'tool-calculator', 'tool-blocks', 'tool-fraction', 'tool-geometry', 'tool-money', 'tool-graph']) expect(art(name), name).toBeTruthy(); });
+  it('puts drawings into words and keeps the words', () => { const html = renderToStaticMarkup(createElement('p', null, withPictures('Next is 🍎 or ☀️.'))); expect(html).toContain('Next is '); expect(html.match(/<img/g)).toHaveLength(2); expect(html).toContain('alt="apple"'); expect(html).not.toMatch(/\uFE0F|🍎/u); });
 });

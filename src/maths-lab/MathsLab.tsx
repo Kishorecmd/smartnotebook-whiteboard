@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FC, type PointerEvent } from 'react';
-import { BarChart3, Blocks, Calculator, Check, ChevronsDown, ChevronsUp, Delete, Eye, EyeOff, GripHorizontal, Hash, IndianRupee, Lightbulb, Maximize2, Minimize2, MoreHorizontal, PenLine, PieChart, RefreshCw, RotateCcw, Ruler, Shapes, StepForward, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronsDown, ChevronsUp, Delete, Eye, EyeOff, Hash, LayoutGrid, Lightbulb, Maximize2, Minimize2, MoreHorizontal, RefreshCw, RotateCcw, SlidersHorizontal, StepForward, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { MAPPING_KEY } from '../dashboard/data';
 import { playFinish, playRight, playTryAgain, say, setSoundOn, soundOn } from '../games/feedback';
 import { randomSeed, seeded } from '../games/random';
@@ -9,14 +9,15 @@ import { launchTeachingTool } from '../teaching-tools/launch';
 import type { Category, Tool } from './kit';
 import { GRADES, gradeFromName, right, type Grade, type Question } from './logic';
 import { useWantedTool } from './open';
-import { Topics } from './Topics';
+import { art, withPictures } from './pictures';
 import { quizFor, TOOLS, toolsFor } from './tools';
 import './maths-lab.css';
 
-const CATEGORIES: [Category, string, typeof Hash, string][] = [['numbers', 'Numbers', Hash, 'Counting, number line, hundred chart'], ['arithmetic', 'Calculate', Calculator, 'Add, take away, multiply, divide'], ['place', 'Blocks', Blocks, 'Place value, abacus, number cards'], ['fractions', 'Fractions', PieChart, 'Fractions, decimals, percentages'],
-  ['geometry', 'Geometry', Shapes, 'Shapes, angles, 3D, constructions'], ['measure', 'Measure', Ruler, 'Weight, capacity, temperature, length'], ['everyday', 'Money & time', IndianRupee, 'Shop, clock, calendar'], ['data', 'Graph', BarChart3, 'Tally, pictographs, bars, graphs']];
+const CATEGORIES: [Category, string, string, string][] = [['numbers', 'Numbers', '', 'Counting, number line, hundred chart'], ['arithmetic', 'Calculate', 'tool-calculator', 'Add, take away, multiply, divide'], ['place', 'Blocks', 'tool-blocks', 'Place value, abacus, number cards'], ['fractions', 'Fractions', 'tool-fraction', 'Fractions, decimals, percentages'],
+  ['geometry', 'Geometry', 'tool-geometry', 'Shapes, angles, 3D, constructions'], ['measure', 'Measure', 'ruler', 'Weight, capacity, temperature, length'], ['everyday', 'Money & time', 'tool-money', 'Shop, clock, calendar'], ['data', 'Graph', 'tool-graph', 'Tally, pictographs, bars, graphs']];
 const BOARD_TOOLS: [string, string][] = [['ruler', 'Ruler'], ['protractor', 'Protractor'], ['compass', 'Compass'], ['calculator', 'Calculator'], ['number-line', 'Board number line'], ['graph-paper', 'Graph paper']];
-const GRADE_KEY = 'jhw-maths-grade';
+const GRADE_KEY = 'jhw-maths-grade', TEACHER_KEY = 'jhw-maths-teacher';
+const Icon = ({ name }: { name: string }) => <img src={art(name)} alt="" width={30} height={30} draggable={false} />;
 const PRAISE = ['Well done!', 'That’s right!', 'Super work!', 'You got it!'];
 
 function firstGrade(): Grade {
@@ -41,6 +42,8 @@ export const MathsLab: FC = () => {
   const [step, setStep] = useState(0), [shown, setShown] = useState(false), [hint, setHint] = useState(false), [asking, setAsking] = useState(true);
   const [typed, setTyped] = useState(''), [mark, setMark] = useState<'right' | 'wrong' | null>(null), [stars, setStars] = useState(0);
   const [folded, setFolded] = useState(false), [large, setLarge] = useState(false), [more, setMore] = useState(false), [sound, setSound] = useState(soundOn), [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [teacher, setTeacher] = useState(() => { try { return localStorage.getItem(TEACHER_KEY) === '1'; } catch { return false; } });
+  const showTeacher = () => { try { localStorage.setItem(TEACHER_KEY, teacher ? '0' : '1'); } catch { /* Kept for this visit only. */ } setTeacher(!teacher); };
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const panel = useRef<HTMLDivElement>(null), grab = useRef<{ x: number; y: number } | null>(null), counted = useRef(false);
 
@@ -97,21 +100,22 @@ export const MathsLab: FC = () => {
   const numeric = !q.choices, team = quiz ? quiz.at % 2 : 0, score = (side: number) => quiz ? quiz.results.filter((good, i) => good && i % 2 === side).length : 0;
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ...(grade > 4 ? ['.', '−'] : []), '⌫'];
   const View = active.View;
-  return <div ref={panel} className="ml-lab wb-ui" role="dialog" aria-label="Maths Lab" data-folded={folded} data-large={large && !folded} style={place && (!large || folded) ? { left: place.left, top: place.top, right: 'auto', bottom: 'auto', transform: 'none' } : undefined}
+  return <div ref={panel} className="ml-lab ml-maths wb-ui" role="dialog" aria-label="Maths Lab" data-folded={folded} data-large={large && !folded} style={place && (!large || folded) ? { left: place.left, top: place.top, right: 'auto', bottom: 'auto', transform: 'none' } : undefined}
     onKeyDown={(event) => { event.stopPropagation(); if ((event.target as Element).closest('select,input,.ml-move,.ml-tap')) return; if (numeric && !folded && /^[0-9.]$/.test(event.key) && (event.key !== '.' || grade > 4)) key(event.key); else if (numeric && event.key === 'Backspace') key('⌫'); }}>
     <header className="ml-head" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
-      <GripHorizontal size={18} aria-hidden="true" /><b>Maths Lab</b>
+      <LayoutGrid size={24} aria-hidden="true" /><b>Maths Lab</b>
       {!folded && <select aria-label="Class" value={grade} onChange={(event) => changeGrade(Number(event.target.value) as Grade)}>{GRADES.map((name, i) => <option key={name} value={i}>{name}</option>)}</select>}
       {!folded && !quiz && stars > 0 && <span className="ml-stars" aria-label={`${stars} correct`}>⭐ {stars}</span>}
       <span className="ml-space" />
+      {!folded && !quiz && <button type="button" className="ml-teacher" aria-label="Teacher tools" title="Show or hide Next step, Answer and more" aria-pressed={teacher} onClick={showTeacher}><SlidersHorizontal size={20} /><span>Teacher tools</span></button>}
       {!folded && <button type="button" aria-label={large ? 'Make smaller' : 'Fill the screen'} title={large ? 'Make smaller' : 'Fill the screen'} onClick={() => setLarge(!large)}>{large ? <Minimize2 size={20} /> : <Maximize2 size={20} />}</button>}
       <button type="button" aria-label={folded ? 'Open Maths Lab' : 'Fold away'} title={folded ? 'Open' : 'Fold away'} aria-expanded={!folded} onClick={() => setFolded(!folded)}>{folded ? <ChevronsDown size={20} /> : <ChevronsUp size={20} />}</button>
       <button type="button" aria-label="Close Maths Lab" title="Close" onClick={() => toggleOverlayTool('maths-lab')}><X size={20} /></button>
     </header>
     <nav className="ml-bar-row" aria-label="Maths tools">
-      <button type="button" title="Fold away and write on the board" onClick={() => { setFolded(true); setPen('pen'); }}><PenLine size={22} /><span>Pen</span></button>
-      {CATEGORIES.map(([id, name, Icon, about]) => { const list = toolsFor(grade, id); return <button key={id} type="button" title={about} disabled={!list.length} aria-pressed={!quiz && !more && !folded && tool.category === id} onClick={() => { setFolded(false); if (quiz || tool.category !== id) pick(list[0]); else setMore(false); }}><Icon size={22} /><span>{name}</span></button>; })}
-      <button type="button" aria-pressed={(more || !!quiz) && !folded} onClick={() => { setFolded(false); setMore(folded || !more); }}><MoreHorizontal size={22} /><span>More</span></button>
+      <button type="button" title="Fold away and write on the board" onClick={() => { setFolded(true); setPen('pen'); }}><Icon name="tool-pen" /><span>Pen</span></button>
+      {CATEGORIES.map(([id, name, icon, about]) => { const list = toolsFor(grade, id); return <button key={id} type="button" title={about} disabled={!list.length} aria-pressed={!quiz && !more && !folded && tool.category === id} onClick={() => { setFolded(false); if (quiz || tool.category !== id) pick(list[0]); else setMore(false); }}>{icon ? <Icon name={icon} /> : <Hash size={28} strokeWidth={2.6} />}<span>{name}</span></button>; })}
+      <button type="button" aria-pressed={(more || !!quiz) && !folded} onClick={() => { setFolded(false); setMore(folded || !more); }}><MoreHorizontal size={28} /><span>More</span></button>
     </nav>
     {/* Folding only hides the activity, so a child's work is still there when it opens again. */}
     <div className="ml-body" hidden={folded}>
@@ -122,30 +126,29 @@ export const MathsLab: FC = () => {
       </div> : finished && quiz ? <div className="ml-more ml-result">
         <h3>{quiz.teams === 2 ? score(0) === score(1) ? 'It’s a draw!' : `Team ${score(0) > score(1) ? 'A' : 'B'} wins!` : `${quiz.results.filter(Boolean).length} out of ${quiz.set.length}`}</h3>
         {quiz.teams === 2 && <p>Team A: {score(0)} · Team B: {score(1)}</p>}
-        <ol>{quiz.set.map(({ tool: one, q: asked }, i) => <li key={i} data-good={quiz.results[i]}><span aria-label={quiz.results[i] ? 'Right' : 'Not yet'}>{quiz.results[i] ? '✓' : '✗'}</span><span>{asked.ask} <b>{asked.answer}</b></span>{!quiz.results[i] && <button type="button" onClick={() => pick(one)}>Practise {one.name.toLowerCase()}</button>}</li>)}</ol>
+        <ol>{quiz.set.map(({ tool: one, q: asked }, i) => <li key={i} data-good={quiz.results[i]}><span aria-label={quiz.results[i] ? 'Right' : 'Not yet'}>{quiz.results[i] ? '✓' : '✗'}</span><span>{asked.ask} <b>{withPictures(asked.answer)}</b></span>{!quiz.results[i] && <button type="button" onClick={() => pick(one)}>Practise {one.name.toLowerCase()}</button>}</li>)}</ol>
         <div><button type="button" onClick={() => startQuiz(quiz.teams)}><RefreshCw size={20} />Play again</button><button type="button" onClick={() => pick(tool)}>Finish</button></div>
       </div> : <>
         {quiz ? <div className="ml-chips"><b>Question {quiz.at + 1} of {quiz.set.length}</b>{quiz.teams === 2 && <><span data-turn={team === 0}>Team A: {score(0)}</span><span data-turn={team === 1}>Team B: {score(1)}</span></>}<button type="button" onClick={() => pick(tool)}>Stop</button></div>
-          : <Topics key={`${grade}-${tool.category}`} list={toolsFor(grade, tool.category)} tool={tool} pick={pick} />}
+          : <div className="ml-topic"><select aria-label="Activity" value={tool.id} onChange={(event) => { const one = TOOLS.find((each) => each.id === event.target.value); if (one) pick(one); }}>{toolsFor(grade, tool.category).map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}</select><ChevronDown size={20} aria-hidden="true" /></div>}
         <div className="ml-stage">
           <div className="ml-ask">
             {little && <span className="ml-mitu" aria-hidden="true" style={{ backgroundImage: `url(${mitu})`, backgroundPosition: `${mark === 'right' ? 100 : hint || step ? 50 : 0}% center` }} />}
-            <p aria-live="polite">{asking || quiz ? q.ask : 'Explore freely.'}</p>
+            <div className="ml-words"><p aria-live="polite">{asking || quiz ? q.ask : 'Explore freely.'}</p>{q.how && <small>{q.how}</small>}</div>
             <button type="button" aria-label="Read the question aloud" title="Read aloud" disabled={!sound} onClick={() => say(spoken(q.ask))}><Volume2 size={20} /></button>
-            {!quiz && <button type="button" aria-label={asking ? 'Hide question' : 'Show question'} title={asking ? 'Hide question' : 'Show question'} onClick={() => setAsking(!asking)}>{asking ? <EyeOff size={20} /> : <Eye size={20} />}</button>}
           </div>
           <div className="ml-picture"><View key={`${active.id}-${quiz ? `q${quiz.at}` : seed}-${round}`} q={q} step={step} shown={shown} grade={grade} /></div>
           <div className="ml-side">
-            <div className="ml-help" aria-live="polite">{hint && !step && <p><Lightbulb size={18} aria-hidden="true" />{q.hint}</p>}{step > 0 && <p><b>{step}</b>{q.steps[step - 1]}</p>}{mark && <p data-mark={mark}>{mark === 'right' ? PRAISE[round % PRAISE.length] : quiz ? `The answer is ${q.answer}.` : 'Not yet. Have another look.'}</p>}{shown && !mark && <p data-mark="right">Answer: {q.answer}</p>}</div>
-            {(asking || quiz) && <div className="ml-answer" role="group" aria-label="Answer">{q.choices ? q.choices.map((choice) => <button key={choice} type="button" className="ml-choice" data-mark={shown && choice === q.answer ? 'right' : mark === 'wrong' && choice === typed ? 'wrong' : undefined} onClick={() => answer(choice)}>{choice}</button>)
+            <div className="ml-help" aria-live="polite">{hint && !step && <p><Lightbulb size={18} aria-hidden="true" />{q.hint}</p>}{step > 0 && <p><b>{step}</b><span>{withPictures(q.steps[step - 1])}</span></p>}{mark && <p data-mark={mark}>{mark === 'right' ? PRAISE[round % PRAISE.length] : quiz ? <span>The answer is {withPictures(q.answer)}.</span> : 'Not yet. Have another look.'}</p>}{shown && !mark && <p data-mark="right"><span>Answer: {withPictures(q.answer)}</span></p>}</div>
+            {(asking || quiz) && <div className="ml-answer" role="group" aria-label="Answer">{q.choices ? q.choices.map((choice) => <button key={choice} type="button" className="ml-choice" data-mark={shown && choice === q.answer ? 'right' : mark === 'wrong' && choice === typed ? 'wrong' : undefined} onClick={() => answer(choice)}>{withPictures(choice)}</button>)
               : <><output data-mark={mark ?? undefined} aria-label="Your answer">{typed.replace('-', '−') || '?'}</output>{keys.map((k) => <button key={k} type="button" aria-label={k === '⌫' ? 'Delete' : k === '−' ? 'Minus' : k === '.' ? 'Point' : k} onClick={() => key(k)}>{k === '⌫' ? <Delete size={20} /> : k}</button>)}<button type="button" className="ml-check" disabled={!typed || typed === '-'} onClick={() => answer(typed)}><Check size={20} />Check</button></>}</div>}
-            <div className="ml-actions">{quiz ? <button type="button" className="ml-check" disabled={!mark} onClick={onward}><StepForward size={20} />{quiz.at === quiz.set.length - 1 ? 'See the score' : 'Next question'}</button> : <>
+            <div className="ml-actions" data-teacher={teacher && !quiz}>{quiz ? <button type="button" className="ml-check" disabled={!mark} onClick={onward}><StepForward size={20} />{quiz.at === quiz.set.length - 1 ? 'See the score' : 'Next question'}</button> : <>
               <button type="button" onClick={() => { setHint(true); if (little) say(spoken(q.hint)); }}><Lightbulb size={20} />Hint</button>
-              <button type="button" disabled={step >= q.steps.length} onClick={next}><StepForward size={20} />Next step</button>
+              <button type="button" onClick={() => { clear(); setAsking(true); }}><RotateCcw size={20} />Reset</button>
+              {teacher && <><button type="button" disabled={step >= q.steps.length} onClick={next}><StepForward size={20} />Next step</button>
               <button type="button" onClick={reveal}><Eye size={20} />Answer</button>
-              <button type="button" onClick={clear}><Undo2 size={20} />Try again</button>
-              <button type="button" onClick={another}><RefreshCw size={20} />New question</button>
-              <button type="button" onClick={() => { clear(); setStars(0); setAsking(true); }}><RotateCcw size={20} />Reset</button></>}</div>
+              <button type="button" onClick={() => setAsking(!asking)}>{asking ? <EyeOff size={20} /> : <Eye size={20} />}{asking ? 'Hide question' : 'Show question'}</button></>}
+              <button type="button" className="ml-check ml-next" onClick={another}>Next question<ArrowRight size={20} /></button></>}</div>
           </div>
         </div>
       </>}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { playRattle, playTick } from '../games/feedback';
 import { between, columnSteps, digitsOf, expanded, indian, inWords, PLACES, valueOf, type ColumnStep } from './logic';
-import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, moveTo, PALE, Picture, Sheet, SheetButton, Tap, tool, useSteps, Words, type Thing } from './kit';
+import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, moveTo, PALE, Sheet, SheetButton, Tap, tool, useSteps, Words, type Thing } from './kit';
+import { Picture } from './pictures';
 
 /* Ten frame */
 

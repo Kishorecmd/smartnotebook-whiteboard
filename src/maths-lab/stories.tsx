@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { playRight, playTryAgain } from '../games/feedback';
 import { sample, type Rng } from '../games/random';
 import { between, indian, type Grade, type Question } from './logic';
-import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Picture, Sheet, SheetButton, tool, useSteps, Words } from './kit';
+import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Sheet, SheetButton, tool, useSteps, Words } from './kit';
+import { Picture } from './pictures';
 
 type Op = '+' | '−' | '×' | '÷';
 /** One bar of the picture. A part marked "?" is what the story asks for. */

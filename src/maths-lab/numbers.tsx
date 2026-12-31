@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { say } from '../games/feedback';
 import { sample, shuffle } from '../games/random';
 import { between, choose, indian, inWords } from './logic';
-import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, moveTo, PALE, Picture, Sheet, SheetButton, spread, Tap, tool, useSteps, Words, type Thing } from './kit';
+import { BLUE, CORAL, GOLD, GREEN, INK, LINE, Movable, moveTo, PALE, Sheet, SheetButton, spread, Tap, tool, useSteps, Words, type Thing } from './kit';
+import { art, Picture, Scene } from './pictures';
 
 const THINGS: [picture: string, name: string][] = [['🥭', 'mangoes'], ['🍌', 'bananas'], ['🥥', 'coconuts'], ['🌼', 'flowers'], ['⚽', 'balls'], ['🐟', 'fish'], ['🦋', 'butterflies'], ['🚌', 'buses']];
 
@@ -10,24 +11,28 @@ const counting = tool<{ picture: string; name: string; count: number }>({
   id: 'count', name: 'Count objects', category: 'numbers', grades: [0, 3],
   make: (grade, rng) => {
     const [picture, name] = THINGS[between(0, THINGS.length - 1, rng)], count = grade === 0 ? between(1, 10, rng) : between(grade === 1 ? 4 : 9, 20, rng);
-    return { ask: `How many ${name} are there?`, answer: String(count), hint: 'Touch each one once and say its number.', steps: ['Touch each one once.', `The last number you say is ${count}. There are ${count} ${name}.`], data: { picture, name, count } };
+    return { ask: `How many ${name} are there?`, how: 'Tap or drag them into the basket.', answer: String(count), hint: 'Put them in the basket one by one. Say each number.', steps: ['Put each one in the basket once.', `The last number you say is ${count}. There are ${count} ${name}.`], data: { picture, name, count } };
   },
   View: ({ q: { data }, step }) => {
     const [things, setThings] = useState<Thing[]>(() => spread(data.count, 5, 90, 65, 96, data.count > 15 ? 92 : 105));
+    // The things in the basket, in the order they were counted.
     const [counted, setCounted] = useState<number[]>([]);
-    useSteps(step, () => setCounted(things.map((one) => one.id)));
-    const inBasket = things.filter((one) => one.x > 640 && one.y > 150).length;
-    const touch = (id: number) => { if (counted.includes(id)) return; say(inWords(counted.length + 1)); setCounted([...counted, id]); };
+    useSteps(step, () => setCounted((old) => [...old, ...things.map((one) => one.id).filter((id) => !old.includes(id))]));
+    const putIn = (id: number) => { if (counted.includes(id)) return; say(inWords(counted.length + 1)); setCounted([...counted, id]); };
+    const takeOut = (id: number) => setCounted(counted.filter((one) => one !== id));
+    const drop = (id: number, to: { x: number; y: number }) => { if (to.x > 640 && to.y > 90) putIn(id); else { takeOut(id); setThings((all) => moveTo(all, id, to)); } };
+    const [held, setHeld] = useState<{ id: number; x: number; y: number } | null>(null);
     return <Sheet label={`${things.length} ${data.name} to count`}>
-      <path d="M650 250 L960 250 L920 440 L690 440 Z" fill="#e9c58a" stroke="#a9763a" strokeWidth={6} strokeLinejoin="round" /><path d="M690 250 C700 130 910 130 920 250" fill="none" stroke="#a9763a" strokeWidth={9} />
-      <Words x={805} y={475} size={30}>{`In the basket: ${inBasket}`}</Words>
+      <Scene /><ellipse cx={805} cy={424} rx={165} ry={16} fill="#2f7d57" opacity={0.2} /><image href={art('basket')} x={632} y={76} width={346} height={346} />
+      <rect x={672} y={446} width={266} height={56} rx={28} fill="#fff" stroke="#8cc79c" strokeWidth={2.5} /><Words x={805} y={475} size={28} colour="#0f4a33">{`In the basket: ${counted.length}`}</Words>
       <SheetButton x={690} y={50} label="Add one more" onTap={() => { if (things.length < 20) setThings([...things, { ...spread(20, 5, 90, 65, 96, 92)[things.length], id: Math.max(-1, ...things.map((t) => t.id)) + 1 }]); }}>Add 1</SheetButton>
       <SheetButton x={810} y={50} label="Take one away" onTap={() => { const last = things[things.length - 1]; if (last) { setThings(things.slice(0, -1)); setCounted(counted.filter((id) => id !== last.id)); } }}>Take 1</SheetButton>
       <SheetButton x={928} y={50} w={104} onTap={() => setCounted([])}>Again</SheetButton>
-      {things.map(({ id, x, y }) => <Movable key={id} x={x} y={y} label={`${data.name} ${id + 1}`} onMove={(to) => setThings((all) => moveTo(all, id, to))} onTap={() => touch(id)}>
-        <circle r={42} fill={counted.includes(id) ? '#d9eedd' : 'transparent'} /><Picture size={62}>{data.picture}</Picture>
-        {counted.includes(id) && <><circle cx={28} cy={-26} r={18} fill={GREEN} /><Words x={28} y={-26} size={20} colour="#fff">{counted.indexOf(id) + 1}</Words></>}
-      </Movable>)}
+      {things.map(({ id, x, y }) => { const n = counted.indexOf(id), inside = n >= 0, at = held?.id === id ? held : inside ? { x: 709 + n % 5 * 48, y: 252 + Math.floor(n / 5) * 44 } : { x, y };
+        return <Movable key={id} x={at.x} y={at.y} label={inside ? `${data.name} ${id + 1}, number ${n + 1} in the basket` : `${data.name} ${id + 1}`} onMove={(to) => setHeld({ id, ...to })} onDrop={(to) => { setHeld(null); drop(id, to); }} onTap={() => { if (inside) takeOut(id); else putIn(id); }}>
+          <circle r={inside ? 25 : 42} fill="transparent" />{!inside && <ellipse cy={40} rx={34} ry={6} fill="#2f7d57" opacity={0.16} />}<Picture size={inside ? 38 : 64}>{data.picture}</Picture>
+          {inside && <><circle cx={13} cy={-15} r={12} fill={GREEN} stroke="#fff" strokeWidth={1.5} /><Words x={13} y={-15} size={14} colour="#fff">{n + 1}</Words></>}
+        </Movable>; })}
     </Sheet>;
   },
 });
