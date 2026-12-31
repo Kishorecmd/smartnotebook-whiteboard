@@ -4,6 +4,7 @@ import type { Reading, Row } from './logic';
 import { newMemory } from './memory';
 import { MODELS } from './models';
 import type { Session } from './session';
+import { endLevel } from './tasks';
 
 /** Saved on this device only. There is no place in it for a child's name. */
 export interface Experiment {
@@ -22,13 +23,14 @@ export const makeExperiment = (id: string, model: Model, grade: Grade, session: 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 export function sessionFrom(one: Experiment): Session {
   const session: Session = { t: one.t, stage: one.stage, labels: one.labels, asks: 0, strokes: one.strokes, notes: { rows: one.rows, words: one.words }, memory: { ...newMemory(), values: { ...one.values }, said: { ...one.settings }, steps: one.steps, reading: one.now }, saved: null };
+  endLevel(session.memory.values);
   return { ...session, saved: { id: one.id, text: JSON.stringify(workOf(session, one.grade)) } };
 }
 
 const plain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const words = (value: unknown): value is Record<string, string> => plain(value) && Object.values(value).every((one) => typeof one === 'string');
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-const isReading = (value: unknown): value is Row => plain(value) && typeof value.at === 'string' && typeof value.unit === 'string' && plain(value.values) && Object.values(value.values).every((n) => typeof n === 'number' && Number.isFinite(n))
+const isReading = (value: unknown): value is Row => plain(value) && typeof value.at === 'string' && typeof value.unit === 'string' && plain(value.values) && Object.values(value.values).every((n) => n === null || (typeof n === 'number' && Number.isFinite(n)))
   && (value.looks === undefined || words(value.looks)) && (value.settings === undefined || words(value.settings)) && (value.note === undefined || typeof value.note === 'string');
 const isStroke = (value: unknown) => plain(value) && typeof value.id === 'number' && typeof value.colour === 'string' && typeof value.points === 'string';
 export function readExperiment(text: string | null): Experiment | null {
