@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { requireTeacher } from './access.mjs';
 import { existsSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -63,6 +64,10 @@ app.use((request, response, next) => {
   }
   next();
 });
+const classroomErpBase = erpBase(process.env.CLASSROOM_ERP_BASE_URL || undefined);
+const classroom = classroomRouter({ base: classroomErpBase });
+app.use(requireTeacher(classroom));
+
 // Save to lesson sends a whole board; the LMS caps boards at 25 MB.
 app.use('/api/classroom/lms/lessons', express.json({ limit: '26mb', type: 'application/json' }));
 // A teacher's own boards. Off until MY_BOARDS_ENABLED=1 and the LMS link is configured.
@@ -71,8 +76,8 @@ app.use('/api/boards', boardsRouter({ lms: myBoards }));
 app.use(express.json({ limit: '6mb', type: 'application/json' }));
 app.get('/api/classroom/weather', weatherHandler());
 app.get('/api/classroom/word/:id', wordHandler());
-const classroomErpBase = erpBase(process.env.CLASSROOM_ERP_BASE_URL || undefined);
-app.use('/api/classroom', classroomRouter({ base: classroomErpBase }));
+
+app.use('/api/classroom', classroom);
 
 const validImageDataUrl = (value) =>
   typeof value === 'string' &&

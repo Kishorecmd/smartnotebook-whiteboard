@@ -3,7 +3,7 @@ import express from 'express';
 import { BOARD_MAX_BYTES, lmsClient, lmsConfig, lmsCourse, lmsCourses, verifyLmsAssertion } from './classroom-lms.mjs';
 import { erpBase, clean, classesFromTeacher, minimalStudents, attendanceFromERP, teacherLessons, classDayPeriods, dayParts, photoUrl, ATTENDANCE_STATUSES, statusToERP } from './classroom-adapter.mjs';
 
-const COOKIE = 'jhw_class_teacher';
+const COOKIE = 'jhw_board_teacher';
 const IDLE = 30 * 60_000;
 const MAX_AGE = 8 * 60 * 60_000;
 const routes = new Set(['login', 'logout', 'profile', 'diary/sections', 'students', 'attendance', 'attendance/save', 'timetable', 'class-day', 'homework', 'notices']);
@@ -18,8 +18,8 @@ export function classroomRouter({ fetchImpl = fetch, now = Date.now, base = erpB
   const attempts = new Map();
   const lmsNonces = new Map();
   const lmsRequest = lms ? lmsClient(lms, fetchImpl) : null;
-  const cookieOptions = req => ({ httpOnly: true, secure: req.secure, sameSite: 'strict', path: '/api/classroom' });
-  const sessionId = req => /(?:^|;\s*)jhw_class_teacher=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
+  const cookieOptions = req => ({ httpOnly: true, secure: req.secure, sameSite: 'strict', path: '/' });
+  const sessionId = req => /(?:^|;\s*)jhw_board_teacher=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
 
   async function erp(route, token, query, body) {
     if (!routes.has(route)) throw failure(503, 'ERP_UNAVAILABLE');
@@ -39,7 +39,7 @@ export function classroomRouter({ fetchImpl = fetch, now = Date.now, base = erpB
   }
   const revoke = token => erp('logout', token, null, {}).catch(() => {});
   const discard = id => { const s = sessions.get(id); sessions.delete(id); if (s) void revoke(s.token); };
-  const valid = s => s && now() - s.created < MAX_AGE && now() - s.lastSeen < IDLE;
+  const valid = s => s && now() - s.created < MAX_AGE && now() - s.lastSeen < IDLE && now() - s.lastInput < IDLE;
   const sweep = () => {
     for (const [id, s] of sessions) if (!valid(s)) discard(id);
     for (const [ip, bucket] of attempts) if (bucket.until <= now()) attempts.delete(ip);
@@ -101,6 +101,17 @@ export function classroomRouter({ fetchImpl = fetch, now = Date.now, base = erpB
     return { ...selected, timezone, device: clean(body.device, 80).trim() || `${selected.grade} · ${selected.section}` };
   }
 
+  // Authenticated at ERP login. Background dashboard polling must not extend
+  // a teacher's idle window. Only the visible board sends input updates.
+  router.hasTeacher = req => Boolean(valid(sessions.get(sessionId(req))));
+  const access = (req, res) => {
+    const s = sessions.get(sessionId(req));
+    if (!valid(s)) return res.status(401).json({ code: 'SIGN_IN_REQUIRED' });
+    if (req.method === 'POST' && req.body?.session === s.viewId) s.lastInput = s.lastSeen = now();
+    res.json({ session: s.viewId });
+  };
+  router.get('/access', access);
+  router.post('/access', access);
   router.post('/login', async (req, res, next) => {
     let token;
     try {
@@ -114,7 +125,7 @@ export function classroomRouter({ fetchImpl = fetch, now = Date.now, base = erpB
       const result = await erp('login', null, null, { username: credential, password, device_info: 'Jaihind Smart Classroom' });
       token = result.api_token;
       if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw failure(503, 'ERP_UNAVAILABLE');
-      const s = { token, credential, userId: Number.isInteger(result.user_id) ? result.user_id : null, lms: null, classDayRetry: 0, name: clean(result.teacher_name), created: now(), lastSeen: now(), photos: new Map(), photoIds: new Map() };
+      const s = { token, credential, userId: Number.isInteger(result.user_id) ? result.user_id : null, lms: null, classDayRetry: 0, name: clean(result.teacher_name), created: now(), lastSeen: now(), lastInput: now(), viewId: randomBytes(16).toString('hex'), photos: new Map(), photoIds: new Map() };
       const classes = await scope(s);
       discard(sessionId(req));
       const id = randomBytes(32).toString('hex');

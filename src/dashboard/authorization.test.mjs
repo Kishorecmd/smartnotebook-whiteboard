@@ -1,3 +1,4 @@
+import { requireTeacher } from '../../server/access.mjs';
 import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { classroomRouter } from '../../server/classroom.mjs';
@@ -135,11 +136,16 @@ it('sets secure session cookies behind the trusted production HTTPS proxy', asyn
 it('expires idle sessions and ignores forged session IDs', async () => {
   const cookie = await login(); time += 31 * 60_000;
   expect((await request('session', undefined, cookie)).status).toBe(401);
-  expect((await request('session', undefined, `jhw_class_teacher=${'f'.repeat(64)}`)).status).toBe(401);
+  expect((await request('session', undefined, `jhw_board_teacher=${'f'.repeat(64)}`)).status).toBe(401);
 });
 it('enforces the absolute session limit even with recent activity', async () => {
   const cookie = await login();
-  for (let i = 0; i < 16; i++) { time += 29 * 60_000; expect((await request('session', undefined, cookie)).status).toBe(200); }
+  const { session } = await (await request('access', undefined, cookie)).json();
+  for (let i = 0; i < 16; i++) {
+    time += 29 * 60_000;
+    expect((await request('access', { session }, cookie)).status).toBe(200);
+    expect((await request('session', undefined, cookie)).status).toBe(200);
+  }
   time += 17 * 60_000; expect((await request('session', undefined, cookie)).status).toBe(401);
 });
 it('invalidates the local session on sign-out even when ERP logout is unavailable', async () => {
@@ -245,4 +251,45 @@ describe('confirming the teacher to leave Student Mode', () => {
     for (let i = 0; i < 5; i++) expect((await request('confirm', { password: 'wrong' }, cookie)).status).toBe(400);
     expect((await request('confirm', { password: 'right-password' }, cookie)).status).toBe(429);
   });
+});
+
+it('locks the app, deep links, bundles and APIs until ERP approves a class teacher', async () => {
+  const app = express();
+  app.use(requireTeacher(router));
+  app.use(express.json());
+  app.use('/api/classroom', router);
+  app.use((_req, res) => res.send('board content'));
+  const web = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  try {
+    base = 'http://127.0.0.1:' + web.address().port;
+    const page = (path, cookie = '') => fetch(base + path, { headers: { Accept: 'text/html', Cookie: cookie } });
+    for (const path of ['/', '/index.html', '/?experience=admissions', '/editor?lesson=42']) {
+      const response = await page(path);
+      expect(response.headers.get('cache-control')).toContain('no-store');
+      const text = await response.text();
+      expect(text).toContain('Sign in to Whiteboard');
+      expect(text).not.toContain('board content');
+    }
+    for (const path of ['/assets/board.js','/api/boards','/api/classroom/access','/api/classroom/weather','/api/assessment-sessions/123']) {
+      expect((await fetch(base + path)).status).toBe(401);
+    }
+    expect((await fetch(base + '/api/handwriting-recognition', { method: 'POST' })).status).toBe(401);
+    expect(await (await fetch(base + '/sw.js')).text()).toContain('caches.delete');
+    const response = await request('login', { credential: 'class.teacher', password: 'sample-only' });
+    expect(response.headers.get('set-cookie')).toContain('Path=/;');
+    const cookie = response.headers.get('set-cookie').split(';')[0];
+    expect(await (await page('/editor', cookie)).text()).toBe('board content');
+    expect((await request('access', undefined, cookie)).status).toBe(200);
+    await request('logout', {}, cookie);
+    expect(await (await page('/', cookie)).text()).toContain('Sign in to Whiteboard');
+    expect((await request('access', undefined, cookie)).status).toBe(401);
+  } finally { await new Promise(resolve => web.close(resolve)); }
+});
+
+it('does not treat dashboard polling as teacher input', async () => {
+  const cookie = await login();
+  time += 20 * 60_000;
+  expect((await request('session', undefined, cookie)).status).toBe(200);
+  time += 11 * 60_000;
+  expect((await request('access', undefined, cookie)).status).toBe(401);
 });
