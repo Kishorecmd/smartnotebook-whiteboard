@@ -8,9 +8,8 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
   const names = await caches.keys();
   await Promise.all(names.filter(n => n.startsWith('workbox-') || n === 'jhw-app-shell').map(n => caches.delete(n)));
   await self.clients.claim();
-  for (const tab of await self.clients.matchAll({ type: 'window' })) {
-    if (new URL(tab.url).origin === self.location.origin) await tab.navigate(tab.url).catch(() => {});
-  }
+  // Never wait for a navigation during activation. A navigation may
+  // itself need the new worker to finish activating first.
 })()));
 `;
 
@@ -23,8 +22,11 @@ export function requireTeacher(classroom) {
     if (read && req.path === '/api/health' && !classroom.hasTeacher(req)) return res.json({ ok: true });
     if (req.method === 'POST' && ['/api/classroom/login', '/api/classroom/logout'].includes(req.path)) return next();
     if (classroom.hasTeacher(req)) return next();
-    if (!read || /^\/api(?:\/|$)/i.test(req.path) || !req.get('accept')?.includes('text/html') ||
-        (req.get('Sec-Fetch-Dest') && !['document','iframe','frame'].includes(req.get('Sec-Fetch-Dest')))) {
+    // A previous Workbox worker can forward navigations with an empty
+    // destination or a generic Accept header. Only serve sign-in HTML
+    // for app entry points, never for protected API calls or bundles.
+    const asset = /\/[^/]+\.[^/]+$/.test(req.path) && !/\.html?$/i.test(req.path);
+    if (!read || /^\/api(?:\/|$)/i.test(req.path) || asset || /^\/assets\//i.test(req.path)) {
       return res.status(401).json({ code: 'SIGN_IN_REQUIRED' });
     }
     const nonce = randomBytes(18).toString('base64');
